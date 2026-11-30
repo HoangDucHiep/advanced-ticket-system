@@ -15,6 +15,7 @@ file Markdown có trích dẫn trong repo.
 | Q32 | Ngưỡng `PermitLimit` / `QueueLimit` của admission control (khởi điểm 30/100) | Số đo load test | load test |
 | Q33 | Biến thể khoá ghế nào nhanh nhất (ADR-0002)? | Số đo so sánh các biến thể | load test |
 | Q34 | Ngưỡng tách service (`architecture.md` D10) | Kết quả load test | sau load test |
+| Q35 | Demo rate limit nhiều instance (M3-04) bằng nhiều EC2 sau ALB có đáng chi phí (~16 USD/tháng cho ALB) so với nhiều container trên một máy? | Ước tính chi phí + giá trị trên CV | rate limit |
 
 ## Quy tắc
 

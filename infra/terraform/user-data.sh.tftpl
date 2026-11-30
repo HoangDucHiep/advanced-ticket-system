@@ -1,0 +1,51 @@
+#!/bin/bash
+# First boot only. Prepares Docker; the stack files arrive with each deploy (deploy.yml via SSM).
+set -euo pipefail
+
+dnf install -y docker
+systemctl enable --now docker
+
+COMPOSE_VERSION=v2.39.1
+mkdir -p /usr/local/lib/docker/cli-plugins
+curl -fsSL "https://github.com/docker/compose/releases/download/$${COMPOSE_VERSION}/docker-compose-linux-x86_64" \
+  -o /usr/local/lib/docker/cli-plugins/docker-compose
+chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+
+# 1 GB swap: headroom for a 2 GB machine during image pulls and restarts.
+if [ ! -f /swapfile ]; then
+  fallocate -l 1G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  echo "/swapfile none swap sw 0 0" >> /etc/fstab
+fi
+swapon -a
+
+mkdir -p /opt/ticketsystem /etc/ticketsystem
+echo "BACKUP_BUCKET=${backup_bucket}" > /etc/ticketsystem/backup.env
+
+cat > /etc/systemd/system/ticketsystem-backup.service <<'UNIT'
+[Unit]
+Description=Ticket System Postgres backup to S3
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/ticketsystem/backup.env
+ExecStart=/usr/bin/bash /opt/ticketsystem/backup.sh
+UNIT
+
+cat > /etc/systemd/system/ticketsystem-backup.timer <<'UNIT'
+[Unit]
+Description=Nightly Ticket System Postgres backup (02:00 Vietnam time)
+
+[Timer]
+OnCalendar=*-*-* 19:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now ticketsystem-backup.timer

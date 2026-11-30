@@ -26,3 +26,4 @@ giữ lại để làm lịch sử (status ghi `superseded by ADR-xxxx`). Quyế
 | [0017](0017-handler-per-use-case-no-mediator.md) | Mỗi use case một handler, transaction tường minh, không mediator | accepted — một phần bị thay | một phần bị thay bởi ADR-0018 |
 | [0018](0018-domain-and-application-primitives.md) | Domain primitives có base class; handler hiện thực interface chung; event gom trong aggregate, publish tường minh | accepted — một phần bị thay | thay một phần ADR-0017; một phần bị thay bởi ADR-0019 |
 | [0019](0019-integration-events-separate-from-domain-events.md) | Integration event tách khỏi domain event; module phát dịch domain event sang integration event | accepted | thay một phần ADR-0018 |
+| [0020](0020-single-ec2-compose-deployment.md) | Triển khai trên một EC2 bằng Docker Compose; GitHub Actions deploy qua OIDC + SSM | accepted | — |

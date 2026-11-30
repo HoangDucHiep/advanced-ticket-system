@@ -30,7 +30,7 @@ Kiến trúc ở đây không phải "folder nào chứa file nào", mà là **m
 | Test | xUnit + Shouldly + Testcontainers (Postgres + Redis thật) |
 | Load test | k6 (Docker image `grafana/k6`) |
 | Observability | Serilog + correlation ID → OTel / Prometheus / Grafana |
-| Infra | Docker Compose, GitHub Actions, GitHub repo public |
+| Infra | Docker Compose, GitHub Actions, GitHub repo public; production: một EC2 + Compose, Caddy (TLS), image trên GHCR, Terraform, deploy qua OIDC + SSM (ADR-0020) |
 | Config | `appsettings.json` non-secret + user-secrets + biến môi trường |
 
 Quy tắc dùng nhiều tầng: **một hot path chỉ đi qua một tầng truy cập dữ liệu**.
@@ -500,3 +500,36 @@ Thứ tự ứng viên nếu điều kiện 2 xảy ra: luồng đọc của `In
 `IdentityAccess`, rồi phần đọc của `Scheduling` (R7).
 
 ---
+
+---
+
+## Triển khai
+
+Quyết định và lý do: [ADR-0020](../adr/0020-single-ec2-compose-deployment.md). Hạ tầng ở `infra/terraform/`,
+stack production ở `deploy/`, các bước một lần ở `scripts/setup-production.sh`.
+
+```mermaid
+flowchart LR
+    Dev[Merge vào main] --> CI[backend: build + test]
+    CI --> IMG[deploy: build image]
+    IMG --> GHCR[(GHCR<br/>tag = git SHA)]
+    IMG --> OIDC[OIDC: role tạm thời]
+    OIDC --> SSM[SSM Run Command<br/>deploy.sh SHA]
+    subgraph EC2[EC2 t3.small]
+        Caddy[Caddy :443<br/>Let's Encrypt] --> API[API :8080]
+        API --> PG[(Postgres)]
+        API --> RD[(Redis)]
+    end
+    SSM --> EC2
+    GHCR -. pull .-> API
+    PARAM[(SSM Parameter Store)] -. .env .-> EC2
+    PG -. pg_dump hằng đêm .-> S3[(S3 backup, 7 ngày)]
+    User[Người dùng] --> Caddy
+```
+
+| Bước của `deploy.sh` | Vì sao |
+|---|---|
+| Đọc cấu hình từ Parameter Store ra file trên máy | Bí mật không nằm trong repo, log Actions hay Terraform state |
+| Kéo image theo SHA, áp migration, bật stack | Migration tường minh trước khi bản mới nhận request (B14) |
+| Chờ `/health` qua mạng nội bộ | Bản lỗi không được coi là "đã deploy" |
+| Lỗi ⇒ chạy lại tag tốt gần nhất, exit khác 0 | Site không chết vì một bản hỏng; workflow đỏ để người thấy |

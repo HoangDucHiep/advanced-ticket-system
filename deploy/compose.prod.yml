@@ -1,0 +1,74 @@
+# Production stack on one EC2 instance (ADR-0020). deploy.sh writes .env (stack values) and
+# app.env (application settings) from SSM Parameter Store before running this file.
+name: ticketsystem
+
+services:
+    caddy:
+        image: caddy:2.10-alpine
+        restart: unless-stopped
+        ports:
+            - "${HTTP_PORT:-80}:80"
+            - "${HTTPS_PORT:-443}:443"
+            - "${HTTPS_PORT:-443}:443/udp"
+        environment:
+            DOMAIN: ${DOMAIN:?DOMAIN is required}
+            ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL is required}
+        volumes:
+            - ./Caddyfile:/etc/caddy/Caddyfile:ro
+            - caddy-data:/data
+            - caddy-config:/config
+        depends_on:
+            - api
+        mem_limit: 128m
+
+    api:
+        image: ${API_IMAGE:-ghcr.io/hoangduchiep/advanced-ticket-system-api}:${IMAGE_TAG:?IMAGE_TAG is required}
+        restart: unless-stopped
+        env_file:
+            - path: app.env
+              required: false
+        environment:
+            ASPNETCORE_ENVIRONMENT: Production
+            ConnectionStrings__Postgres: Host=postgres;Database=ticketsystem;Username=ticket;Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+            ConnectionStrings__Redis: redis:6379
+        depends_on:
+            postgres:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+        mem_limit: 768m
+
+    postgres:
+        image: postgres:17-alpine
+        restart: unless-stopped
+        environment:
+            POSTGRES_DB: ticketsystem
+            POSTGRES_USER: ticket
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+        volumes:
+            - postgres-data:/var/lib/postgresql/data
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U ticket -d ticketsystem"]
+            interval: 5s
+            timeout: 3s
+            retries: 10
+        mem_limit: 512m
+
+    redis:
+        image: redis:7.4-alpine
+        restart: unless-stopped
+        command: ["redis-server", "--appendonly", "yes"]
+        volumes:
+            - redis-data:/data
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 5s
+            timeout: 3s
+            retries: 10
+        mem_limit: 192m
+
+volumes:
+    caddy-data:
+    caddy-config:
+    postgres-data:
+    redis-data:
