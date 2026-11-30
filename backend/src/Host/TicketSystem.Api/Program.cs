@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.HttpOverrides;
+
 using TicketSystem.Booking;
 using TicketSystem.IdentityAccess;
 using TicketSystem.Inventory;
@@ -25,11 +27,22 @@ builder.Services
     .AddIdentityAccessModule(builder.Configuration);
 
 builder.Services.AddControllers();
+
+// Behind Caddy on the internal Docker network: trust its X-Forwarded-* headers so the app sees the
+// client IP and the original https scheme. The API port is never published outside that network.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 builder.Services.AddHealthChecks()
     .AddNpgSql(postgres)
     .AddRedis(redis);
 
 var app = builder.Build();
+
+app.UseForwardedHeaders();
 
 app.MapControllers();
 app.MapHealthChecks("/health");

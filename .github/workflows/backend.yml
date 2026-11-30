@@ -3,9 +3,13 @@ name: backend
 on:
     push:
         branches: [main]
-        paths: ["backend/**", ".github/workflows/backend.yml"]
+        # deploy/** is here so a change to the production stack also goes through CI, then deploy.yml.
+        paths: ["backend/**", "deploy/**", ".github/workflows/backend.yml"]
     pull_request:
-        paths: ["backend/**", ".github/workflows/backend.yml"]
+        paths: ["backend/**", "deploy/**", ".github/workflows/backend.yml"]
+
+permissions:
+    contents: read
 
 jobs:
     build-test:
@@ -22,5 +26,27 @@ jobs:
 
             - run: dotnet restore
             - run: dotnet build --no-restore --configuration Release
-            # Runner ubuntu already has .NET SDK installed, so we can skip installing it again
             - run: dotnet test --no-build --configuration Release
+
+    # The image that deploy.yml would push must build on every PR; nothing is pushed here.
+    docker-build:
+        if: github.event_name == 'pull_request'
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: docker/setup-buildx-action@v3
+            - uses: docker/build-push-action@v6
+              with:
+                  context: backend
+                  push: false
+                  cache-from: type=gha
+                  cache-to: type=gha,mode=max
+
+            - name: Validate production compose file
+              working-directory: deploy
+              env:
+                  IMAGE_TAG: ci
+                  DOMAIN: example.com
+                  ACME_EMAIL: ci@example.com
+                  POSTGRES_PASSWORD: ci
+              run: docker compose -f compose.prod.yml config --quiet

@@ -1,0 +1,27 @@
+name: infra
+
+on:
+    pull_request:
+        paths: ["infra/terraform/**", ".github/workflows/infra.yml"]
+    push:
+        branches: [main]
+        paths: ["infra/terraform/**", ".github/workflows/infra.yml"]
+
+permissions:
+    contents: read
+
+# Static checks only. Applying infrastructure is a deliberate local step (scripts/setup-production.sh).
+jobs:
+    terraform:
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: infra/terraform
+        steps:
+            - uses: actions/checkout@v4
+            - uses: hashicorp/setup-terraform@v3
+              with:
+                  terraform_version: "1.13.x"
+            - run: terraform fmt -check -recursive
+            - run: terraform init -backend=false -input=false
+            - run: terraform validate

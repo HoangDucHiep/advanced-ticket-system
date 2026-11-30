@@ -21,7 +21,7 @@ ADR-0016…0018): xong M0 thì mỗi module chỉ còn viết nghiệp vụ, kh�
 **Demo:** một **module mẫu chỉ có trong test** (aggregate + value object + handler + endpoint + migration)
 đi qua đủ khuôn — request sai ⇒ `400` problem+json có `traceId` tìm được trong log JSON; lỗi nghiệp vụ ⇒
 `409`; domain event được publish trong transaction và rollback cùng nó; endpoint cần vai trò trả `401` /
-`403` đúng; arch test xanh; CI xanh kèm format check và coverage.
+`403` đúng; arch test xanh; CI xanh kèm format check và coverage; merge vào `main` tự deploy lên `https://<domain>`.
 
 | Mã | Ticket | Mode | Blocked by | Bài toán |
 |---|---|---|---|---|
@@ -29,6 +29,7 @@ ADR-0016…0018): xong M0 thì mỗi module chỉ còn viết nghiệp vụ, kh�
 | M0-02 | Domain primitives: `Entity`, `AggregateRoot` + domain event, `ValueObject`, typed id | `pair-tdd` | M0-01 | — |
 | M0-03 | Application primitives: handler interface, đăng ký theo quét assembly, decorator log/trace, event bus in-process | `pair-tdd` | M0-02 | — |
 | M0-04 | Persistence foundation: `ModuleDbContext` + quy ước snake_case / typed id, chiến lược migration, Dapper | `you-implement-i-review` | M0-02 | — |
+| M0-10 | CI/CD + deploy EC2: image GHCR, Terraform, OIDC + SSM, Caddy, rollback, backup | `ai-implements` | M0-04 | — |
 | M0-05 | Web foundation: pipeline lỗi problem+json, JSON options, `ApiControllerBase`, OpenAPI, `TimeProvider` | `pair-tdd` | M0-01 | — |
 | M0-06 | Auth foundation: xác thực JWT, policy vai trò, `ICurrentUser`, contract vai trò | `you-implement-i-review` | M0-03, M0-05 | — |
 | M0-07 | Observability foundation: log JSON, correlation ID, `/health/live` + `/health/ready` | `you-implement-i-review` | M0-05 | — |

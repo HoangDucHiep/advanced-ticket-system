@@ -9,3 +9,16 @@ Thumbs.db
 .DS_Store
 
 *handoff*.md
+
+# Terraform (state lives in S3; local plans and values stay local)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+backend.hcl
+tfplan
+
+# Values remembered by scripts/setup-production.sh
+.env.*
+!.env.example
