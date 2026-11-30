@@ -208,6 +208,11 @@ ENV_FILE=".env.production-setup"
 TF_DIR="infra/terraform"
 PARAM_ROOT="/ticketsystem/prod"
 
+# Git Bash on Windows rewrites arguments that start with "/" into Windows paths
+# (/ticketsystem/... becomes C:/Program Files/Git/ticketsystem/...), which breaks SSM names.
+export MSYS_NO_PATHCONV=1
+export MSYS2_ARG_CONV_EXCL="*"
+
 banner "Production setup: EC2 + domain + GitHub deploy (M0-10, ADR-0020)"
 
 # ── 1 ─────────────────────────────────────────────────────────────────────
@@ -243,7 +248,7 @@ step "If you have none yet: create an IAM user with AdministratorAccess (or use 
 step "then run 'aws configure --profile ticketsystem' (or 'aws configure sso') in another terminal."
 open_url "https://console.aws.amazon.com/iam/home#/users"
 ask AWS_PROFILE "AWS CLI profile name:"
-ask AWS_REGION "AWS region (Singapore = ap-southeast-1):"
+ask AWS_REGION "AWS region (Sydney = ap-southeast-2):"
 write_env AWS_PROFILE "$AWS_PROFILE"
 write_env AWS_REGION "$AWS_REGION"
 export AWS_PROFILE AWS_REGION
@@ -256,8 +261,10 @@ pause
 
 # ── 3 ─────────────────────────────────────────────────────────────────────
 stage "Domain and alert email"
-say "The domain (or a subdomain of it) that will serve the API over HTTPS, e.g. api.example.com."
-ask DOMAIN "Domain:"
+say "The FULL hostname that will serve the API over HTTPS, exactly as the DNS record will resolve it."
+note "e.g. api.example.com (record Host = api). A bare example.com would take over your root site."
+note "If your DNS panel Host is 'api.ticketsystem' on hoanghiep.online, the hostname is api.ticketsystem.hoanghiep.online."
+ask DOMAIN "Full hostname:"
 say "One email for Let's Encrypt notices and AWS Budget alerts (5 USD actual, 15 USD forecast)."
 ask ALERT_EMAIL "Email:"
 write_env DOMAIN "$DOMAIN"
@@ -301,15 +308,33 @@ domain      = "$DOMAIN"
 alert_email = "$ALERT_EMAIL"
 github_repo = "$GITHUB_REPO"
 EOF
-if aws iam list-open-id-connect-providers --query "OpenIDConnectProviderList[].Arn" --output text \
-    | grep -q "token.actions.githubusercontent.com"; then
-  echo 'create_github_oidc_provider = false' >> "$TF_DIR/terraform.tfvars"
-  note "GitHub OIDC provider already exists in this account; Terraform will reuse it."
-fi
 note "wrote $TF_DIR/backend.hcl and $TF_DIR/terraform.tfvars (both gitignored)"
 terraform -chdir="$TF_DIR" init -input=false -backend-config=backend.hcl
+# New repositories get an immutable OIDC subject (owner and repo IDs inside); the AWS trust policy must match it.
+sub_prefix=$(gh api "repos/$GITHUB_REPO/actions/oidc/customization/sub" --jq '.sub_claim_prefix // empty' 2>/dev/null || true)
+if [[ -n "$sub_prefix" ]]; then
+  echo "github_sub_prefix = \"$sub_prefix\"" >> "$TF_DIR/terraform.tfvars"
+  note "GitHub OIDC subject prefix: $sub_prefix"
+fi
+# The account has ONE GitHub OIDC provider. If an earlier run of this very Terraform created it, keep
+# managing it; only reuse it (create = false) when it exists but is not in our state.
+if terraform -chdir="$TF_DIR" state list 2>/dev/null | grep -qF 'aws_iam_openid_connect_provider.github'; then
+  note "GitHub OIDC provider is managed by this Terraform state."
+elif aws iam list-open-id-connect-providers --query "OpenIDConnectProviderList[].Arn" --output text     | grep -q "token.actions.githubusercontent.com"; then
+  echo 'create_github_oidc_provider = false' >> "$TF_DIR/terraform.tfvars"
+  note "GitHub OIDC provider already exists in this account (not ours); Terraform will reuse it."
+fi
 terraform -chdir="$TF_DIR" plan -input=false -out=tfplan
 say "Review the plan above: EC2 t3.small, Elastic IP, security group (80/443), IAM roles, backup bucket, budget."
+plan_summary=$(terraform -chdir="$TF_DIR" show -no-color tfplan | grep -E '^Plan:' || true)
+note "${plan_summary:-Plan: no changes}"
+if [[ "$plan_summary" =~ ([1-9][0-9]*)\ to\ destroy ]]; then
+  warn "This plan DESTROYS ${BASH_REMATCH[1]} resource(s). A first run or a recreated server should destroy none."
+  warn "Read the lines marked '-' above. If you are not sure, stop here and ask."
+  confirm "Apply anyway?" || { say "Nothing changed. Stopping."; exit 1; }
+fi
+# Drop keys typed while terraform was running, so a stray Enter cannot answer the question below.
+while read -r -t 0.1 -n 1000 _; do :; done
 if confirm "Apply it? This starts billing against your Free plan credits (~20 USD/month)."; then
   terraform -chdir="$TF_DIR" apply -input=false tfplan
 else
@@ -355,7 +380,9 @@ step "DOMAIN and ACME_EMAIL written."
 if aws ssm get-parameter --name "$PARAM_ROOT/stack/POSTGRES_PASSWORD" >/dev/null 2>&1; then
   step "POSTGRES_PASSWORD already exists, kept as is."
 else
-  pg_password=$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32)
+  # head closes the pipe after 32 chars and tr dies with SIGPIPE; under pipefail that would abort the script.
+  pg_password=$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32 || true)
+  if [[ ${#pg_password} -ne 32 ]]; then warn "could not generate a password"; exit 1; fi
   aws ssm put-parameter --name "$PARAM_ROOT/stack/POSTGRES_PASSWORD" --type SecureString \
     --value "$pg_password" >/dev/null
   unset pg_password
