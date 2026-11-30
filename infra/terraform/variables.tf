@@ -5,9 +5,9 @@ variable "app" {
 }
 
 variable "region" {
-  description = "AWS region. Singapore is the closest region to Vietnam."
+  description = "AWS region. Sydney (ap-southeast-2) is the region this account can use."
   type        = string
-  default     = "ap-southeast-1"
+  default     = "ap-southeast-2"
 }
 
 variable "domain" {
@@ -31,6 +31,12 @@ variable "github_repo" {
   description = "owner/name of the repository allowed to deploy through OIDC."
   type        = string
   default     = "HoangDucHiep/advanced-ticket-system"
+}
+
+variable "github_sub_prefix" {
+  description = "Subject prefix GitHub puts in its OIDC token. Repos with immutable subjects use repo:OWNER@OWNER_ID/REPO@REPO_ID (read it with: gh api repos/OWNER/REPO/actions/oidc/customization/sub). Empty falls back to repo:<github_repo>."
+  type        = string
+  default     = ""
 }
 
 variable "github_environment" {
