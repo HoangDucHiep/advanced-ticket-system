@@ -192,7 +192,7 @@ ra trước khi vào controller. `OnRejected` của chúng gọi cùng `IProblem
 | (b) Exception chưa bắt | `GlobalExceptionHandler` (hiện thực `IExceptionHandler`) + `UseExceptionHandler` | 500 `INTERNAL_ERROR`; log `Error` kèm exception; **không** có stack trace / message trong body |
 | (c) Model binding / DataAnnotations sai | `ApiBehaviorOptions.InvalidModelStateResponseFactory` | 400 `VALIDATION_FAILED` + `errors` (map tên trường → danh sách thông báo) |
 | (d) Mọi response lỗi | `AddProblemDetails` với `CustomizeProblemDetails` | gắn `traceId` (lấy từ `Activity.Current`, rơi về `TraceIdentifier`); `type` = địa chỉ ổn định theo `code` dạng kebab-case |
-| (e) 401/403/404 rỗng (auth, route không tồn tại) | `UseStatusCodePages` (sau `AddProblemDetails` tự sinh problem+json) | status đúng, có `traceId` |
+| (e) 401/403/404 rỗng (auth, route không tồn tại) | `UseStatusCodePages` (sau `AddProblemDetails` tự sinh problem+json) | status đúng, có `traceId`; `CustomizeProblemDetails` điền `code` + `action` theo status khi lỗi chưa có (`NOT_FOUND`, `UNAUTHENTICATED`, `FORBIDDEN`…), vì FR-36 đòi **mọi** lỗi có hai trường này |
 
 Đăng ký một chỗ: cặp extension `AddApiErrorHandling` (services) và `UseApiErrorHandling` (pipeline) ở
 `Shared.Infrastructure/Web/`. `Program.cs` chỉ gọi hai dòng đó.
@@ -548,9 +548,9 @@ domain event không đổi.
 | Thành phần | Trách nhiệm | Luật |
 |---|---|---|
 | Pipeline lỗi | B4 | `AddApiErrorHandling` / `UseApiErrorHandling` |
-| JSON options | Tên thuộc tính **camelCase**; enum là **chuỗi**; `DateTimeOffset` dạng ISO-8601 | Cấu hình **một chỗ** ở `Shared.Infrastructure/Web/`; khớp [`api-contract.md`](api-contract.md) |
-| `ApiControllerBase` | Base cho mọi controller module: gắn `[ApiController]` và route `api/...`; có một method chung biến `Result` thành `IActionResult` (thành công ⇒ status do controller chọn, thất bại ⇒ `ToProblem`) | Controller kế thừa; không tự `if (result.IsSuccess)` rải rác |
-| OpenAPI | OpenAPI built-in của ASP.NET Core; UI chỉ ở môi trường Development | Production không lộ UI; schema nguồn là code, hợp đồng nguồn chuẩn vẫn là `api-contract.md` |
+| JSON options | Tên thuộc tính **camelCase**; enum là **chuỗi**; `DateTimeOffset` dạng ISO-8601 (định dạng mặc định của System.Text.Json, không viết converter riêng) | Cấu hình **một chỗ** ở `Shared.Infrastructure/Web/`, áp cho cả JSON của MVC lẫn JSON của `Microsoft.AspNetCore.Http` (writer của problem details đọc cái sau); khớp [`api-contract.md`](api-contract.md) |
+| `ApiControllerBase` | Base cho mọi controller module: gắn `[ApiController]` và route mặc định `api/[controller]` (controller đặt route riêng thì ghi đè); có method chung `FromResult` biến `Result` / `Result<T>` thành `IActionResult` (thành công ⇒ status do controller chọn qua delegate, thất bại ⇒ `ToProblem`) | Controller kế thừa; không tự `if (result.IsSuccess)` rải rác |
+| OpenAPI | OpenAPI built-in của ASP.NET Core (`/openapi/v1.json`); UI là **Scalar** (`/scalar/v1`). Cả tài liệu lẫn UI chỉ map ở Development. `ApiControllerBase` khai báo sẵn `400` và `500` dạng `application/problem+json`; endpoint tự thêm `401/403/404/409/422` của nó ở ticket có endpoint đó | Production không lộ tài liệu; schema nguồn là code, hợp đồng nguồn chuẩn vẫn là `api-contract.md` |
 | `TimeProvider` | B10 | Đăng ký ở host |
 
 **Vì sao chọn:**
@@ -561,7 +561,7 @@ domain event không đổi.
 
 **Không chọn:**
 
-- *Swashbuckle / NSwag*: thêm package khi built-in đã đủ cho nhu cầu của dự án.
+- *Swashbuckle / NSwag*: sinh tài liệu trùng với built-in. Scalar chỉ là UI đọc tài liệu built-in, vì built-in không có UI.
 - *Filter tự map `Result` trả về từ action*: che luồng, khó chọn status thành công (200 hay 201).
 - *UI OpenAPI ở Production*: tăng bề mặt tấn công, không có lợi ích.
 

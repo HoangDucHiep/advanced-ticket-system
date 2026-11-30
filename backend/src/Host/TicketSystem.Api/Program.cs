@@ -6,6 +6,7 @@ using TicketSystem.Inventory;
 using TicketSystem.Payment;
 using TicketSystem.Scheduling;
 using TicketSystem.Shared.Infrastructure.Persistence;
+using TicketSystem.Shared.Infrastructure.Web;
 using TicketSystem.Ticketing;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -26,7 +27,10 @@ builder.Services
     .AddTicketingModule(builder.Configuration)
     .AddIdentityAccessModule(builder.Configuration);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers().AddApiJson();
+builder.Services.AddApiErrorHandling();
+builder.Services.AddApiDocs();
+builder.Services.AddSingleton(TimeProvider.System);
 
 // Behind Caddy on the internal Docker network: trust its X-Forwarded-* headers so the app sees the
 // client IP and the original https scheme. The API port is never published outside that network.
@@ -43,8 +47,10 @@ builder.Services.AddHealthChecks()
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+app.UseApiErrorHandling();
 
 app.MapControllers();
+app.MapApiDocs();
 app.MapHealthChecks("/health");
 
 app.Run();

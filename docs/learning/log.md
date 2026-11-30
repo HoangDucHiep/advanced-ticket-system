@@ -226,3 +226,18 @@ Câu hỏi chưa có đáp án: [`open-questions.md`](open-questions.md).
 - `dotnet add package` kéo bản 11.0 (net11) và `Design` 10.0.0 có dependency dính lỗ hổng: phải ghim phiên bản.
 **Còn mở**:
 - Typed id của module khác (đi qua `.Contracts`) chưa được quét: `ModuleDbContext` chỉ quét assembly của chính nó.
+
+## 2026-11-30 — M0-05 Web foundation
+**Làm gì**: `Shared.Infrastructure/Web/`: `ToProblem` + bảng `ErrorType → status`, `GlobalExceptionHandler` (`IExceptionHandler`), `AddApiErrorHandling` / `UseApiErrorHandling`, `AddApiJson`, `ApiControllerBase.FromResult`, `AddApiDocs` / `MapApiDocs` (OpenAPI built-in + Scalar chỉ ở Development); host đăng ký `TimeProvider.System`. 11 test (16 case) qua `WebApplicationFactory<Program>` với controller chỉ có trong test.
+**Vì sao làm thế này**: Mọi lỗi cùng đi qua `ProblemDetailsFactory` / `IProblemDetailsService`, nên cùng chạy một hook `CustomizeProblemDetails` (gắn `traceId`, điền `code` + `action` cho lỗi do framework sinh) và shape giống hệt nhau dù lỗi đến từ `Result`, exception, model binding hay route 404. `FromResult` nhận delegate cho nhánh thành công vì chỉ controller biết cần 200, 201 (kèm `Location`) hay 204.
+**Phương án khác và vì sao không**: Middleware try/catch tự viết và exception filter MVC (filter chỉ thấy lỗi bên trong action); map exception → status (đưa exception trở lại luồng nghiệp vụ); Swashbuckle (trùng tài liệu built-in; Scalar chỉ là UI).
+**Test chứng minh, đỏ khi nào**: Mỗi test đã thấy đỏ đúng lý do trước khi có code (500 thay vì 4xx, `text/plain` thay vì problem+json, enum ra số, `/openapi` và `/scalar` 404, `TimeProvider` chưa đăng ký). Khi gõ code, `problem.Extensions["actions"]` (thừa chữ s) làm đỏ `Problem_body_has_code_title_action_traceid`.
+**Vấp ở đâu**:
+- Writer của problem details dùng JSON options của **Http**, không phải của MVC: phải cấu hình cả hai.
+- Trang lỗi Development che `UseExceptionHandler` cho tới khi có handler; test 500 chạy ở Development vì đó là môi trường dễ lộ nhất.
+- `UseStatusCodePages` chỉ ra problem+json khi đã `AddProblemDetails`.
+- Handler trả `true` thì framework không tự log exception: phải tự `LogError`.
+- Test `OpenApi_ui_only_in_development` chỉ có phần Production sẽ xanh ngay từ đầu; phải có thêm phần Development mới đỏ được.
+**Còn mở**:
+- `OperationCanceledException` khi client ngắt: nhánh log `Information` và status 499 chưa có test.
+- Vì sao `ApiControllerBase` không tự chọn status thành công; ba lối lỗi gặp nhau ở cơ chế nào (người học chưa trả lời được câu 3 và 4 của ticket).

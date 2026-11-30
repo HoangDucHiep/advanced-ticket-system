@@ -1,7 +1,7 @@
 # M0-05: Web foundation — problem+json, JSON options, `ApiControllerBase`, OpenAPI, `TimeProvider`
 
 Mode: pair-tdd
-Status: ready
+Status: done
 Blocked by: M0-01
 Traces to: FR-36
 Concurrency: —
@@ -61,5 +61,5 @@ khởi động: test host cấp giá trị tạm cho tới khi M0-08 có `ApiFac
 4. Vì sao `ApiControllerBase` không tự chọn status thành công (200 / 201 / 204)?
 
 ## Done khi
-- [ ] Các test trên xanh; không có endpoint test-only trong assembly production
-- [ ] `Program.cs` không có `catch`; UI OpenAPI chỉ bật ở Development
+- [x] Các test trên xanh; không có endpoint test-only trong assembly production
+- [x] `Program.cs` không có `catch`; UI OpenAPI chỉ bật ở Development
