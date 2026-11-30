@@ -20,9 +20,9 @@ public sealed class PostgresFixture : IAsyncLifetime
         await using var command = new NpgsqlCommand(
             """
             CREATE SCHEMA alpha;
-            CREATE TABLE alpha.notes ("Id" uuid PRIMARY KEY, "Text" text NOT NULL);
+            CREATE TABLE alpha.notes (id uuid PRIMARY KEY, text text NOT NULL);
             CREATE SCHEMA beta;
-            CREATE TABLE beta.notes ("Id" uuid PRIMARY KEY, "Text" text NOT NULL);
+            CREATE TABLE beta.notes (id uuid PRIMARY KEY, text text NOT NULL);
             """,
             connection);
         await command.ExecuteNonQueryAsync();
@@ -36,7 +36,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(
-            $"SELECT count(*) FROM {schema}.notes WHERE \"Id\" = @id", connection);
+            $"SELECT count(*) FROM {schema}.notes WHERE id = @id", connection);
         command.Parameters.AddWithValue("id", id);
         return (long)(await command.ExecuteScalarAsync())!;
     }

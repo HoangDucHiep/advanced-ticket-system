@@ -531,6 +531,8 @@ domain event không đổi.
 - **snake_case bằng package** thay vì `HasColumnName` từng cột: `data-model.md` là nguồn chuẩn; để quy ước sinh tên.
 - **Migration theo module + tự áp ở Dev/test**: dev không phải nhớ chạy lệnh; test luôn có schema đúng. Môi trường
   thật áp bằng lệnh tường minh để không "tự migrate khi khởi động" production.
+- **Áp migration trên connection riêng, ngoài `IUnitOfWork`**: Npgsql dò database bằng một câu lệnh có thể lỗi, làm
+  hỏng transaction bao quanh. `DateTimeOffset` luôn được chuẩn hoá về UTC khi ghi, vì Npgsql từ chối offset khác 0.
 
 **Không chọn:**
 

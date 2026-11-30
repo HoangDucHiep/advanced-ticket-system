@@ -9,6 +9,7 @@ using TicketSystem.Shared.Abstractions.Persistence;
 using TicketSystem.Shared.Infrastructure.Application;
 using TicketSystem.Shared.Infrastructure.Persistence;
 
+
 namespace TicketSystem.IntegrationTests.Events;
 
 /// <summary>

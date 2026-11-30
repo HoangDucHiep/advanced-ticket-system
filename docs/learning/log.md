@@ -212,3 +212,17 @@ Câu hỏi chưa có đáp án: [`open-questions.md`](open-questions.md).
 **Còn mở**:
 - Vì sao domain event không được đặt ở `.Contracts`, và lớp dịch thuộc module nào.
 - Bus đồng bộ trong transaction so với publish sau commit: được gì, mất gì.
+
+## 2026-11-30 — M0-04 Persistence foundation
+**Làm gì**: `ModuleDbContext` (schema mặc định, snake_case, enum ⇒ `text`, `DateTimeOffset` chuẩn hoá UTC, converter cho mọi typed id), `DapperTypeHandlers` (typed id + `DateTimeOffset`), `ModuleMigrator`, cấu hình bảng outbox dùng chung (`AddOutbox`). Module mẫu chỉ trong test có migration thật sinh bằng `dotnet ef`, kèm `btree_gist`.
+**Vì sao làm thế này**: Quy ước đặt một lần ở base context nên 6 module không lệch nhau và khớp `data-model.md` mà không cần `HasColumnName`. Extension khai báo trong migration, nên DB trống của Testcontainers giống môi trường thật mà không cần init script.
+**Phương án khác và vì sao không**: Mỗi module tự cấu hình (lệch nhau, chỉ lộ khi tích hợp); init script cho extension (test lệch dev); migrate bên trong `IUnitOfWork` (Npgsql dò DB bằng câu lệnh có thể lỗi ⇒ `25P02`, transaction hỏng); tự migrate khi khởi động ở mọi môi trường (nhiều instance tranh nhau).
+**Test chứng minh, đỏ khi nào**: Bỏ snake_case ⇒ 14 test đỏ (cả test cũ); bỏ converter UTC ⇒ `DateTimeOffset_is_timestamptz` và 2 test ghi EF đỏ; bỏ handler typed id hoặc `RemoveTypeMap` của Dapper ⇒ 2 test Dapper đỏ; bỏ enum ⇒ text hoặc converter typed id ⇒ fixture vỡ (EF báo mô hình lệch snapshot / không map được property).
+**Vấp ở đâu**:
+- Expression tree không gọi được member static abstract (`CS8927`), nên converter typed id phải đi qua một hàm helper.
+- Converter typed id phải đăng ký ở `ConfigureConventions`, không đặt ở `OnModelCreating`: EF cần biết đó là kiểu scalar trước khi dò property.
+- Npgsql từ chối ghi `timestamptz` có offset khác 0.
+- Dapper có ánh xạ sẵn cho `DateTimeOffset`, ánh xạ này thắng handler tự viết nếu không `RemoveTypeMap`.
+- `dotnet add package` kéo bản 11.0 (net11) và `Design` 10.0.0 có dependency dính lỗ hổng: phải ghim phiên bản.
+**Còn mở**:
+- Typed id của module khác (đi qua `.Contracts`) chưa được quét: `ModuleDbContext` chỉ quét assembly của chính nó.
