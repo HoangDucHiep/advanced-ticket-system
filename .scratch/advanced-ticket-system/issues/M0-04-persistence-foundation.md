@@ -1,7 +1,7 @@
 # M0-04: Persistence foundation — `ModuleDbContext`, quy ước, migration, Dapper
 
 Mode: you-implement-i-review
-Status: ready
+Status: done
 Blocked by: M0-02
 Traces to: —
 Concurrency: —
@@ -47,6 +47,7 @@ Gợi ý — người học viết. Postgres thật qua Testcontainers (C-29); d
 | `Migrations_apply_on_empty_database` | Fixture áp migration lên DB trống thành công; schema + bảng lịch sử đúng chỗ | Migration phụ thuộc init script |
 | `Btree_gist_is_created_by_migration` | Sau migration, `btree_gist` có trong `pg_extension` mà không cần init script | Extension chỉ có ở init script của compose |
 | `Dapper_uses_unit_of_work_transaction` | Câu Dapper trong `IUnitOfWork` rollback cùng EF | Dapper mở connection riêng |
+| `Outbox_table_has_the_shape_of_data_model` | Cấu hình outbox dùng chung sinh đúng cột, `jsonb`, index lọc theo `data-model.md` | Sai kiểu cột hoặc thiếu index lọc |
 
 ## Câu hỏi review
 1. Vì sao quy ước nằm ở base context thay vì mỗi module tự cấu hình? Lệch nhau lộ ra khi nào?
@@ -54,5 +55,5 @@ Gợi ý — người học viết. Postgres thật qua Testcontainers (C-29); d
 3. Bảng lịch sử migration theo schema giúp gì khi tách module (D10)?
 
 ## Done khi
-- [ ] Các test trên xanh; migration chạy từ DB trống trên Testcontainers
-- [ ] Không còn init script nào là điều kiện để test xanh
+- [x] Các test trên xanh; migration chạy từ DB trống trên Testcontainers
+- [x] Không còn init script nào là điều kiện để test xanh

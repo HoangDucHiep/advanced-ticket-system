@@ -19,14 +19,14 @@ public static class PersistenceServiceCollectionExtensions
     }
 
     public static IServiceCollection AddModuleDbContext<TContext>(this IServiceCollection services, string schema)
-        where TContext : DbContext
+        where TContext : ModuleDbContext
     {
         services.AddScoped(sp =>
         {
             var unitOfWork = sp.GetRequiredService<NpgsqlUnitOfWork>();
             var options = new DbContextOptionsBuilder<TContext>()
                 .UseNpgsql(unitOfWork.Connection,
-                npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema))
+                npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", schema))
                 .AddInterceptors(new RequireUnitOfWorkInterceptor())
                 .Options;
 
