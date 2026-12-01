@@ -191,7 +191,7 @@ ra trước khi vào controller. `OnRejected` của chúng gọi cùng `IProblem
 | (a) `Result` thất bại | Extension `ToProblem` trên `Result` (gọi từ `ApiControllerBase`, B15) dùng `ProblemDetailsFactory` | 4xx có `code`, `action`, `Extensions` |
 | (b) Exception chưa bắt | `GlobalExceptionHandler` (hiện thực `IExceptionHandler`) + `UseExceptionHandler` | 500 `INTERNAL_ERROR`; log `Error` kèm exception; **không** có stack trace / message trong body |
 | (c) Model binding / DataAnnotations sai | `ApiBehaviorOptions.InvalidModelStateResponseFactory` | 400 `VALIDATION_FAILED` + `errors` (map tên trường → danh sách thông báo) |
-| (d) Mọi response lỗi | `AddProblemDetails` với `CustomizeProblemDetails` | gắn `traceId` (lấy từ `Activity.Current`, rơi về `TraceIdentifier`); `type` = địa chỉ ổn định theo `code` dạng kebab-case |
+| (d) Mọi response lỗi | `AddProblemDetails` với `CustomizeProblemDetails` | gắn `traceId` = W3C trace-id 32 hex (`Activity.Current.TraceId`, rơi về `TraceIdentifier`) — đúng giá trị Serilog ghi ở `@tr`, nên tìm thẳng được trong log (B17). Phải **ghi đè**, không chỉ thêm nếu thiếu: `ProblemDetailsFactory` đã tự điền `traceId` dạng traceparent đầy đủ; `type` = địa chỉ ổn định theo `code` dạng kebab-case |
 | (e) 401/403/404 rỗng (auth, route không tồn tại) | `UseStatusCodePages` (sau `AddProblemDetails` tự sinh problem+json) | status đúng, có `traceId`; `CustomizeProblemDetails` điền `code` + `action` theo status khi lỗi chưa có (`NOT_FOUND`, `UNAUTHENTICATED`, `FORBIDDEN`…), vì FR-36 đòi **mọi** lỗi có hai trường này |
 
 Đăng ký một chỗ: cặp extension `AddApiErrorHandling` (services) và `UseApiErrorHandling` (pipeline) ở
@@ -597,6 +597,33 @@ domain event không đổi.
 
 | Thành phần | Trách nhiệm | Luật |
 |---|---|---|
+| Serilog JSON | Log có cấu trúc ra console, định dạng CLEF bằng `RenderedCompactJsonFormatter` (`@t`, `@m`, `@i`, `@l`, `@tr`, `@sp` + property). Đăng ký bằng `AddSerilog` dạng callback, đọc mức log từ mục `Serilog` của cấu hình | Message template (C-21); không log secret (C-22). Không dùng `Log.Logger` tĩnh |
+| Log mỗi request | `UseSerilogRequestLogging`: một dòng mỗi request (method, path, status, thời gian) | `/health/*` hạ xuống `Verbose` để không ồn; path không kèm query string, không log header |
+| Correlation ID | Header `X-Correlation-Id`: nhận nếu có và hợp lệ, sinh mới nếu thiếu hoặc sai, trả lại ở response, đẩy vào log context (`CorrelationId`) | Hợp lệ = 1–64 ký tự `[A-Za-z0-9._-]`; sai thì **thay** bằng id mới, không cắt. Header trả về đặt qua `Response.OnStarting` để sống sót khi `UseExceptionHandler` xoá header. Middleware này đứng **ngoài** request logging |
+| `traceId` ↔ log | `traceId` của lỗi (B4d) là W3C trace-id 32 hex; Serilog tự ghi đúng giá trị đó ở `@tr` | Tìm log của một lỗi = lọc `@tr` bằng `traceId` |
+| Health | `/health/live` không chạy check nào (process còn trả lời là sống); `/health/ready` chạy các check gắn tag `ready` (Postgres, Redis), timeout 3 giây mỗi check, một cái hỏng ⇒ `503` | Ready không gọi hệ thống ngoài như Stripe. Deploy chờ `/health/ready` |
+| Decorator log / trace | B6 | Metric (M3) gắn vào đây |
+
+**Vì sao chọn:**
+
+- Log JSON + correlation ID cho phép "người dùng chụp lỗi ⇒ tìm log".
+- Hai endpoint health tách liveness khỏi readiness để orchestrator không restart process chỉ vì DB tạm mất.
+- `traceId` dạng trace-id thay vì traceparent đầy đủ (`00-<trace>-<span>-01`): span-id đổi theo từng đoạn xử lý, nên chuỗi
+  traceparent không khớp nguyên văn với dòng log nào; trace-id thì khớp `@tr`, và cũng là khoá mà backend trace (M3) dùng.
+- Correlation ID và `traceId` cùng tồn tại: correlation ID do **client** đặt và có thể nối nhiều request (một lần thử lại, một
+  luồng nhiều bước); `traceId` do **server** sinh cho đúng một request. Hai giá trị nằm trên cùng dòng log.
+- Định dạng rendered compact: `@m` đọc được ngay trong `docker logs`, `@i` gom các dòng cùng template.
+- `LogContext` thay cho `ILogger.BeginScope`: dòng của request logging đi thẳng qua Serilog, không qua
+  `Microsoft.Extensions.Logging`, nên chỉ `LogContext` phủ được nó.
+
+**Không chọn:**
+
+- Log chữ thuần (không query được theo trường).
+- Một endpoint health duy nhất (restart vô ích khi chỉ phụ thuộc ngoài chậm).
+- Cắt correlation ID quá dài (phần giữ lại vẫn có thể là rác, và hai id khác nhau có thể thành trùng).
+- Chép nguyên header vào log (log injection, phình log).
+
+---|---|---|
 | Serilog JSON | Log có cấu trúc, dạng JSON ra console | Message template (C-21); không log secret (C-22) |
 | Correlation ID | Header `X-Correlation-Id`: nhận nếu có, sinh nếu thiếu, trả lại ở response, đẩy vào log scope | `traceId` của lỗi (B4d) tìm được trong log |
 | Health | `/health/live` (process còn sống) và `/health/ready` (kiểm Postgres + Redis) | Ready không gọi hệ thống ngoài như Stripe |

@@ -29,7 +29,7 @@ public static class ApiErrorHandlingExtensions
         {
             var problem = context.ProblemDetails;
 
-            problem.Extensions.TryAdd("traceId", Activity.Current?.Id ?? context.HttpContext.TraceIdentifier);
+            problem.Extensions["traceId"] = Activity.Current?.TraceId.ToString() ?? context.HttpContext.TraceIdentifier;
 
             if (!problem.Extensions.ContainsKey("code")
                 && FallbackByStatus.TryGetValue(problem.Status ?? context.HttpContext.Response.StatusCode, out var fallback))

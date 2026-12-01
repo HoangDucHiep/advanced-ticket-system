@@ -241,3 +241,18 @@ Câu hỏi chưa có đáp án: [`open-questions.md`](open-questions.md).
 **Còn mở**:
 - `OperationCanceledException` khi client ngắt: nhánh log `Information` và status 499 chưa có test.
 - Vì sao `ApiControllerBase` không tự chọn status thành công; ba lối lỗi gặp nhau ở cơ chế nào (người học chưa trả lời được câu 3 và 4 của ticket).
+
+## 2026-12-01 — M0-07 Observability foundation
+**Làm gì**: `Shared.Infrastructure/Observability/`: `LogFormatting.Json` (CLEF rendered), `CorrelationIdMiddleware` (nhận / sinh / thay `X-Correlation-Id`, đẩy vào `LogContext`, trả lại ở response), `AddApiLogging`, `UseApiObservability` (correlation rồi request logging), `MapHealthEndpoints` (`/health/live`, `/health/ready`). Host: Serilog, health check gắn tag `ready` + timeout 3 giây, `/health` cũ bị gỡ; `deploy.sh`, smoke test CI và `setup-production.sh` trỏ `/health/ready`. `traceId` của lỗi đổi sang W3C trace-id 32 hex. 11 case test với Postgres + Redis thật (Testcontainers) và sink log trong bộ nhớ.
+**Vì sao làm thế này**: Người dùng chụp lỗi gửi `traceId` thì lọc `@tr` ra đúng dòng log; traceparent đầy đủ có span-id nên không khớp dòng nào. Correlation ID do client đặt, nối được nhiều request; `traceId` do server sinh cho một request. Live không chạm dependency để orchestrator không restart app chỉ vì DB chậm; ready kiểm Postgres + Redis nhưng không gọi hệ thống ngoài.
+**Phương án khác và vì sao không**: Cắt correlation ID quá dài (vẫn giữ rác, có thể trùng); `ILogger.BeginScope` (dòng request logging đi thẳng qua Serilog nên không có scope); `Log.Logger` tĩnh (nhiều host test chạy song song giành nhau); stop container để giả lập mất dependency (đổi cổng khi start lại, flaky) nên dùng cổng không ai nghe.
+**Test chứng minh, đỏ khi nào**: 11 lần cố ý phá code đều làm đúng test đỏ: live chạy mọi check ⇒ `Live_returns_200…`; bỏ tag ready của Redis / Postgres ⇒ hai test `503`; gán header thẳng thay vì `OnStarting` ⇒ case `/boom` của `Correlation_id_is_echoed…`; bỏ `PushProperty` ⇒ `Correlation_id_is_in_log_scope`; `traceId` về `Activity.Id` hoặc log chữ thuần ⇒ `Problem_trace_id_is_found_in_logs`; nhận header nguyên văn ⇒ `Hostile_correlation_id_is_sanitized`; giữ `/health` ⇒ `Old_health_endpoint_is_gone`.
+**Vấp ở đâu**:
+- `ProblemDetailsFactory` tự điền `traceId` dạng traceparent cho lỗi validation trước khi hook chạy: `TryAdd` không ghi đè được, phải gán bằng indexer.
+- `UseExceptionHandler` xoá header response: header correlation phải đặt qua `Response.OnStarting`.
+- Correlation phải đứng ngoài request logging, nếu không dòng "request xong" mất `CorrelationId`.
+- Cần `Enrich.FromLogContext()`; thiếu thì `PushProperty` không có tác dụng.
+**Còn mở**:
+- Chưa chạy demo tay (Redis tắt thật, đọc `docker logs`); mới có integration test chứng minh.
+- Rollback về image trước M0-07 sẽ trượt health check một lần (image cũ không có `/health/ready`); chấp nhận.
+- Ba câu review của ticket chưa trả lời; mục "Vì sao" ở trên là đáp án để đối chiếu.

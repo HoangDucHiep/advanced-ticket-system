@@ -452,10 +452,10 @@ pause
 
 # ── 11 ────────────────────────────────────────────────────────────────────
 stage "Verify"
-if curl -fsS "https://$DOMAIN/health"; then
-  printf '\n'; say "https://$DOMAIN/health answers over a valid certificate."
+if curl -fsS "https://$DOMAIN/health/ready"; then
+  printf '\n'; say "https://$DOMAIN/health/ready answers over a valid certificate."
 else
-  warn "https://$DOMAIN/health did not answer. Check the deploy run log."
+  warn "https://$DOMAIN/health/ready did not answer. Check the deploy run log."
 fi
 say "Ports that must be closed from the internet (expect 'closed' for all three):"
 for port in 22 5432 6379; do

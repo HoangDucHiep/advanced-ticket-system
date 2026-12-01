@@ -31,7 +31,7 @@ bảng: [`data-model.md`](data-model.md); module sở hữu endpoint: [`architec
 | `code` | string | Mã ổn định cho máy (ví dụ `SEATS_UNAVAILABLE`) |
 | `detail` | string | Giải thích cụ thể cho lần lỗi này (ví dụ "Ghế D7 vừa được người khác giữ.") |
 | `action` | string | Hành động tiếp theo cho người (ví dụ "Chọn ghế khác trên sơ đồ rồi thử lại.") |
-| `traceId` | string | Mã truy vết của request (dạng W3C trace, ví dụ `00-4bf9…`) |
+| `traceId` | string | Mã truy vết của request: W3C trace-id, 32 ký tự hex thường (ví dụ `4bf92f3577b34da6a3ce929d0e0e4736`); cùng giá trị nằm ở trường `@tr` của mọi dòng log thuộc request đó |
 | `unavailableSeatIds` | array of uuid | Trường thêm, chỉ có với `SEATS_UNAVAILABLE`: các ghế đã có người |
 
 `code` là chuỗi ổn định cho máy; `action` là **hành động tiếp theo** cho người — mọi lỗi đều có
@@ -487,8 +487,9 @@ Thứ tự kiểm: quyền (vai trò + phân công) → chữ ký → vé tồn 
 | `GET /metrics` | mạng nội bộ (không public qua reverse proxy) | Prometheus scrape; Grafana dashboard là nơi quản trị viên xem chỉ số (`FR-30`) |
 | `GET /openapi/v1.json` | không | Tài liệu OpenAPI sinh bằng `Microsoft.AspNetCore.OpenApi` (built-in); UI xem tài liệu chỉ bật ở môi trường Development. Mọi response lỗi khai báo `application/problem+json` |
 
-Mọi response có header `X-Correlation-Id`: lấy từ request nếu client gửi, không thì sinh mới; cùng giá trị
-nằm trong log của request đó (log JSON có cấu trúc — `architecture.md` mục Stack).
+Mọi response có header `X-Correlation-Id`: lấy từ request nếu client gửi và hợp lệ (1–64 ký tự `A-Z a-z 0-9 . _ -`),
+không thì sinh mới; cùng giá trị nằm trong log của request đó (log JSON có cấu trúc — B17 ở
+[`building-blocks.md`](building-blocks.md)). `/health/ready` trả `503` khi Postgres hoặc Redis không nối được.
 
 ---
 

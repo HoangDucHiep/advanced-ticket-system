@@ -3,7 +3,7 @@
 # Usage: deploy.sh <image-tag>
 #   1. Render .env (stack) and app.env (application) from SSM Parameter Store.
 #   2. Pull the image, run migrations if the stack defines them, start the stack.
-#   3. Wait for /health through the internal network; on failure roll back to the last good tag.
+#   3. Wait for /health/ready through the internal network; on failure roll back to the last good tag.
 set -euo pipefail
 
 TAG="${1:?usage: deploy.sh <image-tag>}"
@@ -35,7 +35,7 @@ set_tag() {
 
 wait_healthy() {
     for _ in $(seq 1 45); do
-        if "${COMPOSE[@]}" exec -T caddy wget -q -T 3 -O /dev/null http://api:8080/health </dev/null >/dev/null 2>&1; then
+        if "${COMPOSE[@]}" exec -T caddy wget -q -T 3 -O /dev/null http://api:8080/health/ready </dev/null >/dev/null 2>&1; then
             return 0
         fi
         sleep 2

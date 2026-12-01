@@ -531,5 +531,5 @@ flowchart LR
 |---|---|
 | Đọc cấu hình từ Parameter Store ra file trên máy | Bí mật không nằm trong repo, log Actions hay Terraform state |
 | Kéo image theo SHA, áp migration, bật stack | Migration tường minh trước khi bản mới nhận request (B14) |
-| Chờ `/health` qua mạng nội bộ | Bản lỗi không được coi là "đã deploy" |
+| Chờ `/health/ready` qua mạng nội bộ | Bản lỗi, hoặc bản không nối được Postgres / Redis, không được coi là "đã deploy" |
 | Lỗi ⇒ chạy lại tag tốt gần nhất, exit khác 0 | Site không chết vì một bản hỏng; workflow đỏ để người thấy |
