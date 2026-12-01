@@ -1,7 +1,7 @@
 # M0-06: Auth foundation — JWT bearer, policy vai trò, `ICurrentUser`, contract vai trò
 
 Mode: you-implement-i-review
-Status: ready
+Status: done
 Blocked by: M0-03, M0-05
 Traces to: FR-33
 Concurrency: —
@@ -33,7 +33,7 @@ hành lấy qua contract, **không** từ claim, để thu quyền có hiệu l�
 - [`GLOSSARY.md`](../../../GLOSSARY.md) — tên vai trò; [`coding-conventions.md`](../../../docs/design/coding-conventions.md) — C-14, C-22.
 
 ## Test
-Gợi ý — người học viết. Dùng `WebApplicationFactory` + controller chỉ có trong test + bản giả contract vai trò;
+AI viết theo yêu cầu người học. Dùng `WebApplicationFactory` + controller chỉ có trong test + bản giả contract vai trò;
 token do helper trong test tự ký (helper dùng chung ở M0-08).
 
 | Test | Khẳng định | Đỏ nếu… |
@@ -43,9 +43,12 @@ token do helper trong test tự ký (helper dùng chung ở M0-08).
 | `Right_role_returns_200` | Vai trò đúng ⇒ `200` | Policy chặn nhầm |
 | `Role_change_visible_on_next_request` | Cùng một token; bản giả contract đổi vai trò ⇒ request kế tiếp đổi kết quả 403 ⇄ 200 | Vai trò bị giữ trong token / cache cục bộ |
 | `Role_claim_in_token_is_ignored` | Token mang claim `role = Administrator` nhưng contract trả `Customer` ⇒ `403` | Claim `role` được dùng để phân quyền |
-| `Expired_or_wrong_signature_token_returns_401` | Token hết hạn / sai khoá / sai issuer / sai audience ⇒ `401` | Bỏ validate một trong các tham số |
+| `Invalid_token_returns_401` (Theory) | Hết hạn / sai khoá / sai issuer / sai audience / sai thuật toán (HS512) / chuỗi rác ⇒ `401` problem+json, dù vai trò đủ | Bỏ validate một trong các tham số, hoặc không ghim thuật toán |
 | `CurrentUser_exposes_id_and_role` | `ICurrentUser` trả đúng id (từ `sub`) và vai trò (từ contract) | Đọc nhầm nguồn |
-| `Invalid_jwt_options_fail_at_startup` | Khoá ký ngắn / thiếu issuer ⇒ host không khởi động | Thiếu `ValidateOnStart` |
+| `Invalid_jwt_options_fail_at_startup` | Khoá ký ngắn / rỗng, thiếu issuer, thiếu audience ⇒ host không khởi động | Thiếu `ValidateOnStart` |
+| `User_without_a_role_returns_403` | Contract trả `null` (user không có vai trò) ⇒ `403` | Coi `null` là có quyền |
+| `CurrentUser_is_anonymous_without_a_token` | Endpoint công khai: `IsAuthenticated = false`, `UserId = null` | Bật fallback policy, hoặc `ICurrentUser` ném lỗi khi ẩn danh |
+| `Role_names_match_the_glossary` | Bốn tên vai trò đúng `GLOSSARY.md` | Gõ sai hằng số |
 
 ## Câu hỏi review
 1. Vì sao `role` không nằm trong JWT dù đỡ một lần đọc? Điều gì xảy ra khi thu quyền một quản trị viên?
@@ -53,6 +56,7 @@ token do helper trong test tự ký (helper dùng chung ở M0-08).
 3. Redis lỗi thì `ICurrentUser` nên làm gì (data-model "Cache vai trò")? Chọn fail-open hay fail-closed và vì sao?
 
 ## Done khi
-- [ ] Các test trên xanh; không secret thật trong diff
-- [ ] Không chỗ nào trong repo đọc claim `role` để phân quyền
-- [ ] Tên policy là hằng số, khớp GLOSSARY
+- [x] Các test trên xanh; không secret thật trong diff
+- [x] Không chỗ nào trong repo đọc claim `role` để phân quyền
+- [x] Tên policy là hằng số, khớp GLOSSARY
+- [ ] Trước khi merge: tham số SSM `/ticketsystem/prod/app/Jwt__SigningKey` (SecureString, ≥ 32 ký tự) đã tạo; thiếu nó thì bản deploy không khởi động và tự rollback (ADR-0020)

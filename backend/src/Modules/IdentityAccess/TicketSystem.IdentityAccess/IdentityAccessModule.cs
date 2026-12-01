@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
+using TicketSystem.IdentityAccess.Auth;
+
 namespace TicketSystem.IdentityAccess;
 
 /// <summary>
@@ -10,7 +12,9 @@ public static class IdentityAccessModule
 {
     public static IServiceCollection AddIdentityAccessModule(this IServiceCollection services, IConfiguration configuration)
     {
-        // Ticket nghiệp vụ thêm vào đây: AddModuleDbContext<...>("<schema>"), use case, ...
+        // Register the authentication and authorization services
+        services.AddAuth();
+
         return services;
     }
 }

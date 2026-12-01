@@ -12,6 +12,9 @@ public interface ICurrentUser
     /// <summary>Gets the caller's user id, or <c>null</c> when anonymous.</summary>
     Guid? UserId { get; }
 
-    /// <summary>Returns whether the caller currently has the given role.</summary>
-    bool IsInRole(string role);
+    /// <summary>
+    /// Returns the caller's current role, or <c>null</c> when anonymous or when the user no longer exists.
+    /// Asynchronous because the role is read from the store, not from the token.
+    /// </summary>
+    Task<string?> GetRoleAsync(CancellationToken ct);
 }

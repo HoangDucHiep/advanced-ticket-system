@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Serilog.Core;
 
+using TicketSystem.IntegrationTests.Auth;
 using TicketSystem.IntegrationTests.Web;
 
 namespace TicketSystem.IntegrationTests.Observability;
@@ -22,6 +23,9 @@ public sealed class ObservabilityFactory(string postgres, string redis) : WebApp
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Postgres", postgres);
         builder.UseSetting("ConnectionStrings:Redis", redis);
+        builder.UseSetting("Jwt:Issuer", TestJwt.Issuer);
+        builder.UseSetting("Jwt:Audience", TestJwt.Audience);
+        builder.UseSetting("Jwt:SigningKey", TestJwt.SigningKey);
 
         builder.ConfigureServices(services =>
         {

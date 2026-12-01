@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
+using TicketSystem.IntegrationTests.Auth;
+
 namespace TicketSystem.IntegrationTests.Web;
 
 /// <summary>
@@ -19,6 +21,9 @@ public sealed class WebFoundationFactory : WebApplicationFactory<Program>
         builder.UseEnvironment(EnvironmentName);
         builder.UseSetting("ConnectionStrings:Postgres", "Host=localhost;Database=unused;Username=unused;Password=unused");
         builder.UseSetting("ConnectionStrings:Redis", "localhost:6379,abortConnect=false");
+        builder.UseSetting("Jwt:Issuer", TestJwt.Issuer);
+        builder.UseSetting("Jwt:Audience", TestJwt.Audience);
+        builder.UseSetting("Jwt:SigningKey", TestJwt.SigningKey);
 
         builder.ConfigureServices(services => services
             .AddControllers()
