@@ -272,3 +272,16 @@ Câu hỏi chưa có đáp án: [`open-questions.md`](open-questions.md).
 - Người học trả lời câu 1 đúng ý chính; câu 2 chưa đủ ý (nói "phá ranh giới module" nhưng chưa nêu lợi ích đo được); câu 3 chưa trả lời được. Giải thích ở chat để đối chiếu.
 - Deploy cần tham số SSM `/ticketsystem/prod/app/Jwt__SigningKey` trước khi merge.
 - M1-01 phải thay `UnavailableUserRoleProvider` bằng bản thật (Redis theo `role_version`, rơi về DB khi Redis lỗi) và xoá bản giữ chỗ.
+
+## 2026-12-01 — M0-10 CI/CD và deploy EC2 (đóng ticket)
+**Làm gì**: Đóng các mục "Done khi" cần máy thật, do AI chạy theo yêu cầu người học: tạo tham số SSM `/ticketsystem/prod/app/Jwt__SigningKey` (SecureString, sinh ngẫu nhiên, không lộ giá trị), bật lại EC2 đã tắt, deploy `main` (M0-06) bằng `workflow_dispatch`. Sửa `deploy.yml`: bước "Fail fast when no instance is online" và kiểm lệnh SSM không tới được instance nào ⇒ đỏ ngay với thông báo rõ. Thêm `.gitattributes` ép `*.sh` dùng LF.
+**Vì sao làm thế này**: Hai lần deploy trước đỏ sau 13 phút với lỗi `instanceId 'None'` vì EC2 đang tắt; người đọc log không thấy nguyên nhân. Báo lỗi ngay khi không có instance online biến lỗi hạ tầng thành thông báo hiểu được. LF cho shell script vì script chạy trên Linux nhưng được sửa trên Windows.
+**Phương án khác và vì sao không**: Chờ lâu hơn hoặc thử lại (vẫn đỏ, chỉ chậm hơn); kiểm bằng `aws ec2 describe-instances` trong workflow (cần thêm quyền cho role deploy; SSM `describe-instance-information` đã đủ vì chính nó quyết định lệnh có tới được máy không).
+**Test chứng minh, đỏ khi nào**: Phép thử âm: chạy `deploy.sh` với tag không tồn tại qua SSM ⇒ `deploy of … failed`, tự chạy lại `cd208fe`, `/health/ready` vẫn 200, `.last-good` không đổi. Reboot: `aws ec2 reboot-instances` ⇒ máy lên lúc 12:14, bốn container tự lên sau 40 giây, `/health/ready` 200, `/health` 404. Backup: chạy `ticketsystem-backup.service` tay ⇒ có `postgres/2026-12-01T1213Z.dump` trong bucket. Từ ngoài: port 22, 5432, 6379 đóng; 80, 443 mở. Budget `ticketsystem-monthly` 15 USD, cảnh báo 5 USD thực tế và 100% dự báo; CPU credit `standard`.
+**Vấp ở đâu**:
+- Deploy sau M0-06 đỏ vì EC2 tắt, và production thiếu `Jwt__SigningKey` (M0-06 bắt buộc, thiếu thì host không khởi động).
+- File dump 855 byte: database chưa có bảng nào (migration thật đầu tiên ở M1-01), nên chưa chứng minh được restore.
+- Log container có dòng `libgssapi_krb5.so.2` không tải được (Npgsql thử Kerberos trên image chiseled); không ảnh hưởng kết nối, ghi lại để biết khi đọc log.
+**Còn mở**:
+- Chưa thử khôi phục từ dump (cần dữ liệu thật, M1-01).
+- EC2 chạy 24/7 tốn credit; người học đã chọn tắt máy sau khi xong M0.

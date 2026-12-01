@@ -1,7 +1,7 @@
 # M0-10: CI/CD và deploy lên EC2 — image GHCR, Terraform, OIDC + SSM, Caddy
 
 Mode: ai-implements
-Status: ready
+Status: done
 Blocked by: M0-04
 Traces to: —
 Concurrency: —
@@ -48,9 +48,9 @@ Ticket `ai-implements`: không có test đỏ. Đã kiểm ở local:
 3. Load test M3 vì sao không chạy trên máy này?
 
 ## Done khi
-- [ ] Merge một PR ⇒ `deploy` xanh ⇒ `https://<domain>/health` trả 200 với chứng chỉ Let's Encrypt
-- [ ] Phép thử âm tính: chạy `deploy` tay với SHA chưa có image ⇒ workflow đỏ, site vẫn chạy bản cũ
-- [ ] Reboot EC2 ⇒ stack tự lên lại
-- [ ] Chạy `ticketsystem-backup.service` tay ⇒ có file dump trong bucket backup
-- [ ] Từ ngoài: port 22, 5432, 6379 đóng
-- [ ] Budget đã tạo; instance có CPU credit `standard`
+- [x] Merge một PR ⇒ `deploy` xanh ⇒ `https://<domain>/health/ready` trả 200 với chứng chỉ Let's Encrypt (từ M0-07 đổi từ `/health`)
+- [x] Phép thử âm tính: chạy `deploy` tay với SHA chưa có image ⇒ workflow đỏ, site vẫn chạy bản cũ
+- [x] Reboot EC2 ⇒ stack tự lên lại
+- [x] Chạy `ticketsystem-backup.service` tay ⇒ có file dump trong bucket backup
+- [x] Từ ngoài: port 22, 5432, 6379 đóng
+- [x] Budget đã tạo; instance có CPU credit `standard`
