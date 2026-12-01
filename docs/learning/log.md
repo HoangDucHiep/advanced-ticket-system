@@ -256,3 +256,19 @@ Câu hỏi chưa có đáp án: [`open-questions.md`](open-questions.md).
 - Chưa chạy demo tay (Redis tắt thật, đọc `docker logs`); mới có integration test chứng minh.
 - Rollback về image trước M0-07 sẽ trượt health check một lần (image cũ không có `/health/ready`); chấp nhận.
 - Ba câu review của ticket chưa trả lời; mục "Vì sao" ở trên là đáp án để đối chiếu.
+
+## 2026-12-01 — M0-06 Auth foundation
+**Làm gì**: `Shared.Infrastructure/Web/`: `JwtOptions` (+ `ValidateOnStart`) và `AddJwtAuthentication` (issuer, audience, khoá HS256, hạn dùng, `MapInboundClaims = false`). `IdentityAccess.Contracts`: `Roles` (bốn hằng số, tên policy trùng tên vai trò) và `IUserRoleProvider`. `IdentityAccess/Auth/` (`internal`): `CurrentUser`, `RoleRequirement`, `RoleAuthorizationHandler`, `UnavailableUserRoleProvider` (giữ chỗ, fail closed). `ICurrentUser` đổi từ `IsInRole` đồng bộ sang `GetRoleAsync(ct)`. Host: `UseAuthentication` + `UseAuthorization` sau error handling. 20 case test (`Auth/`), controller chỉ có trong test, bản giả contract vai trò.
+**Vì sao làm thế này**: Token chỉ nói "ai gọi" (`sub`); vai trò hỏi qua contract mỗi request nên thu quyền có hiệu lực ngay (BR-26). Phần cần tên vai trò nằm trong `IdentityAccess` vì `Shared` không được chứa thuật ngữ glossary và không được reference module. Vai trò hỏi một lần mỗi request (service scoped) dù policy và use case cùng đọc.
+**Phương án khác và vì sao không**: Vai trò trong claim (thu quyền chậm tới khi token hết hạn); `IsInRole` đồng bộ (chặn luồng chờ I/O); bản giữ chỗ trả vai trò cố định (fail open); fallback policy bắt đăng nhập mọi endpoint (mọi endpoint công khai phải gắn `[AllowAnonymous]`; để từng ticket tự gắn policy); ASP.NET Core Identity (bảng riêng, lệch data-model).
+**Test chứng minh, đỏ khi nào**: Bỏ `UseAuthorization` ⇒ 7 test đỏ; handler đọc `IsInRole` + `MapInboundClaims = true` ⇒ `Role_claim_in_token_is_ignored` đỏ; cache vai trò tĩnh ⇒ `Role_change_visible_on_next_request` đỏ; tắt `ValidateIssuer` / `ValidateAudience` / `ValidateLifetime` / bỏ `ValidAlgorithms` ⇒ đúng một case `Invalid_token_returns_401` đỏ; bỏ `ValidateOnStart` hoặc `ValidateDataAnnotations` ⇒ 4 case khởi động đỏ; `MapInboundClaims = true` một mình ⇒ `CurrentUser_exposes_id_and_role` đỏ (`sub` bị đổi tên); thêm fallback policy ⇒ `Endpoint_without_a_policy_stays_public` đỏ.
+**Vấp ở đâu**:
+- Mặc định của .NET đổi claim `role` thành `ClaimTypes.Role`: tắt `MapInboundClaims` mới ngăn được client tự phong quyền qua `IsInRole` / `[Authorize(Roles = …)]`.
+- Với `MapInboundClaims = false`, test `Role_claim_in_token_is_ignored` vẫn xanh dù handler đọc `IsInRole`: test chỉ đỏ khi có cả hai lỗi. Chính cờ này mới là chốt chặn.
+- `ValidateIssuerSigningKey` không test nào chứng minh được (khoá cấu hình tĩnh, chữ ký sai đã bị loại); chỉ giữ như lớp phòng thủ thêm.
+- Khoá ký HS512 trong test phải từ 64 ký tự; fallback policy không áp lên endpoint đã có `[AllowAnonymous]` / `[Authorize]`, nên cần một controller không có attribute nào để canh.
+- Development bật `ValidateOnBuild` nên `CurrentUser` cần `IUserRoleProvider` mặc định, nếu không host không dựng được.
+**Còn mở**:
+- Người học trả lời câu 1 đúng ý chính; câu 2 chưa đủ ý (nói "phá ranh giới module" nhưng chưa nêu lợi ích đo được); câu 3 chưa trả lời được. Giải thích ở chat để đối chiếu.
+- Deploy cần tham số SSM `/ticketsystem/prod/app/Jwt__SigningKey` trước khi merge.
+- M1-01 phải thay `UnavailableUserRoleProvider` bằng bản thật (Redis theo `role_version`, rơi về DB khi Redis lỗi) và xoá bản giữ chỗ.

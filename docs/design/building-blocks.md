@@ -34,7 +34,7 @@ backtick là thuật ngữ, không phải code.
 | B13 | Domain event (gom trong aggregate, nội bộ module) tách khỏi integration event (hợp đồng ở `.Contracts`, do module phát dịch ra); một bus in-process giao trong transaction; outbox cho việc sau commit | `Shared.Abstractions/Domain/`, `Shared.Abstractions/Events/` |
 | B14 | Persistence foundation: `ModuleDbContext`, quy ước EF, migration, Dapper type handler | `Shared.Infrastructure/Persistence/` |
 | B15 | Web foundation: JSON options, `ApiControllerBase`, OpenAPI | `Shared.Infrastructure/Web/` + host |
-| B16 | Auth foundation: JWT bearer, policy vai trò, `ICurrentUser`, contract vai trò | `Shared.Infrastructure/Web/` + `IdentityAccess.Contracts` |
+| B16 | Auth foundation: JWT bearer, policy vai trò, `ICurrentUser`, contract vai trò | `Shared.Infrastructure/Web/` (JWT) + `IdentityAccess` và `.Contracts` (vai trò) |
 | B17 | Observability foundation: Serilog JSON, correlation ID, health live/ready | `Shared.Infrastructure` + host |
 | B18 | Test foundation: `TicketSystem.Testing`, project test mỗi module, arch test mở rộng | `tests/` |
 | B19 | Tooling và CI: analyzer, format check, coverage, Mailpit, script | `backend/`, `scripts/`, `.github/` |
@@ -435,7 +435,7 @@ Luật D6 ([`architecture.md`](architecture.md)): hai project `Shared`, không c
 | `IIntegrationEvent`, `IEventPublisher`, `IEventHandler<TEvent>` (B13) | `Shared.Abstractions/Events/` | `.Contracts` cần `IIntegrationEvent`; module phát và nhận cần bus |
 | `ICommand` / `IQuery`, handler interface, `ICurrentUser`, `IOutboxWriter`, `IUnitOfWork` (B6, B13) | `Shared.Abstractions/Application/` | Hợp đồng kỹ thuật mọi module dùng |
 | Hiện thực bus in-process, decorator, quét đăng ký, UoW Npgsql, `ModuleDbContext`, type handler Dapper, cấu hình bảng outbox (B6, B13, B14) | `Shared.Infrastructure/` | Project nội bộ của module + host reference; không `.Contracts` nào reference |
-| `ToProblem`, `GlobalExceptionHandler`, `AddApiErrorHandling` / `UseApiErrorHandling`, JSON options, `ApiControllerBase`, cấu hình OpenAPI, plumbing JWT (B4, B15, B16) | `Shared.Infrastructure/Web/` (có `<FrameworkReference Include="Microsoft.AspNetCore.App" />`) | Controller nằm trong module (D2) nên module phải gọi được `ApiControllerBase`, `ToProblem` |
+| `ToProblem`, `GlobalExceptionHandler`, `AddApiErrorHandling` / `UseApiErrorHandling`, JSON options, `ApiControllerBase`, cấu hình OpenAPI, plumbing xác thực JWT (B4, B15, B16) | `Shared.Infrastructure/Web/` (có `<FrameworkReference Include="Microsoft.AspNetCore.App" />`) | Controller nằm trong module (D2) nên module phải gọi được `ApiControllerBase`, `ToProblem` |
 | Serilog, correlation ID, health check (B17) | `Shared.Infrastructure/Observability/` + host | Cấu hình dùng một lần ở host, helper dùng chung |
 | Fixture, `ApiFactory`, helper token / concurrency (B18) | `tests/TicketSystem.Testing/` | Chỉ project test reference |
 
@@ -570,9 +570,41 @@ domain event không đổi.
 ## B16 — Auth foundation
 
 **Quyết định.** Phần *xác thực và phân quyền* dựng ở nền móng; phần *phát token* thuộc module Identity.
+Phần nào cần biết **tên vai trò** thì nằm trong module `IdentityAccess` (D6: `Shared` không chứa thuật ngữ trong `GLOSSARY.md`).
 
-| Thành phần | Trách nhiệm | Luật |
-|---|---|---|
+| Thành phần | Nằm ở | Trách nhiệm | Luật |
+|---|---|---|---|
+| `JwtOptions` + `AddJwtAuthentication` | `Shared.Infrastructure/Web/` | Xác thực token: issuer, audience, khoá ký, hạn dùng, thuật toán `HS256` được ghim | Options (B11) có `ValidateOnStart`; cấu hình sai ⇒ không khởi động. Khoá ký (≥ 32 ký tự) chỉ đến từ user-secrets / biến môi trường |
+| Hằng `Roles` + `IUserRoleProvider` | `IdentityAccess.Contracts` | Tên bốn vai trò (`Customer`, `TheaterManager`, `GateStaff`, `Administrator`) và hợp đồng hỏi vai trò hiện hành theo user id; trả `null` nếu không có user | Hằng số, không magic string (C-14). Tên policy trùng tên vai trò |
+| `ICurrentUser` (hợp đồng) | `Shared.Abstractions/Application/` | `IsAuthenticated`, `UserId`, `GetRoleAsync(ct)` | Vai trò cần I/O nên là `async`; **không có** `IsInRole` đồng bộ |
+| `CurrentUser`, policy vai trò, `RoleAuthorizationHandler` | `IdentityAccess/Auth/` (`internal`) | Id lấy từ claim `sub`; vai trò hỏi `IUserRoleProvider` **một lần mỗi request**; mỗi vai trò một policy | Không đọc claim `role` ở bất kỳ đâu |
+| Bản giữ chỗ `UnavailableUserRoleProvider` | `IdentityAccess/Auth/` | Luôn trả `null` ⇒ mọi policy vai trò trả `403` | **Fail closed** cho tới khi M1-01 hiện thực thật; test host thay bằng bản giả |
+| Phát token (login, refresh) | Module `IdentityAccess` | | Không thuộc nền móng |
+
+**Vì sao chọn:**
+
+- **Xác thực dựng một lần trước module**: mọi module sau chỉ gắn `[Authorize(Policy = Roles.X)]` lên controller, không ai tự viết lại.
+- **Vai trò theo cache, không theo claim**: đổi vai trò có hiệu lực ngay, không đợi token hết hạn (xem `data-model.md`).
+- **Contract ở `IdentityAccess.Contracts`**: đúng R8 (mọi module được reference); không tạo cạnh phụ thuộc mới. Code cần tên
+  vai trò nằm trong `IdentityAccess`, vì `Shared.Infrastructure` không được reference module nào.
+- **`MapInboundClaims = false`**: mặc định của .NET đổi claim `role` của token thành `ClaimTypes.Role`, tức là `[Authorize(Roles = …)]`
+  và `User.IsInRole` đọc được claim do client mang theo. Tắt đi thì claim `role` không bao giờ thành vai trò, và `sub` giữ nguyên tên.
+- **Ghim thuật toán `HS256`**: chặn tấn công đổi thuật toán (algorithm confusion).
+- **`ICurrentUser` cache vai trò trong phạm vi request**: policy và handler cùng hỏi, chỉ tốn một lần gọi contract.
+
+**Không chọn:**
+
+- *Vai trò nằm trong claim của JWT*: đổi vai trò (hoặc thu hồi quyền) không có hiệu lực tới khi token hết hạn.
+- *Dựng JWT validation trong ticket Identity*: module khác (Scheduling…) cần xác thực trước khi Identity xong.
+- *ASP.NET Core Identity*: kéo theo bảng và mô hình riêng, lệch `data-model.md`; quyết định ở stack: `JwtBearer` tự viết.
+- *Fallback policy bắt đăng nhập mọi endpoint*: an toàn hơn theo mặc định, nhưng health, OpenAPI, đăng ký, đăng nhập đều phải
+  gắn `[AllowAnonymous]`; để mỗi ticket có endpoint tự gắn policy cho endpoint của mình.
+- *Bản giữ chỗ trả vai trò cố định (ví dụ `Customer`)*: fail open; quên thay ở M1-01 là cấp quyền nhầm.
+- *`ICurrentUser.IsInRole` đồng bộ*: phải chặn luồng để chờ Redis / DB.
+- *Bật `ValidateIssuerSigningKey` để "chặn" khoá giả*: cờ này chỉ có tác dụng khi khoá ký nằm trong token; ở đây khoá cấu hình tĩnh nên
+  chữ ký sai đã bị loại. Vẫn bật như lớp phòng thủ thêm, nhưng không có test nào chứng minh được nó.
+
+---|---|---|
 | JWT bearer | Xác thực token: issuer, audience, khoá ký lấy từ Options (B11) | Cấu hình sai ⇒ không khởi động |
 | Policy vai trò | Tên theo `GLOSSARY.md`: `Customer`, `TheaterManager`, `GateStaff`, `Administrator` | Hằng số, không magic string (C-14) |
 | `ICurrentUser` | Id người gọi + vai trò hiện hành, hiện thực từ `HttpContext` | Vai trò lấy theo [`data-model.md`](data-model.md) "Cache vai trò", **không** từ claim trong token |

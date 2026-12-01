@@ -32,6 +32,9 @@ builder.Services
     .AddIdentityAccessModule(builder.Configuration);
 
 builder.Services.AddControllers().AddApiJson();
+
+builder.Services.AddJwtAuthentication();
+
 builder.Services.AddApiErrorHandling();
 builder.Services.AddApiDocs();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -53,6 +56,9 @@ var app = builder.Build();
 app.UseForwardedHeaders();
 app.UseApiObservability();
 app.UseApiErrorHandling();
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 app.MapApiDocs();
