@@ -1,10 +1,13 @@
 using Shouldly;
+
 using TicketSystem.Shared.Abstractions.Results;
 
 namespace TicketSystem.Shared.Tests.Results;
 
 public class ResultTests
 {
+    private static readonly string[] SingleSeat = ["A1"];
+
     private static Error SampleError(IReadOnlyDictionary<string, object?>? extensions = null) => new()
     {
         Code = "SEATS_UNAVAILABLE",
@@ -73,7 +76,7 @@ public class ResultTests
     [Fact]
     public void Implicit_conversion_from_error()
     {
-        var error = SampleError(new Dictionary<string, object?> { ["unavailableSeatIds"] = new[] { "A1" } });
+        var error = SampleError(new Dictionary<string, object?> { ["unavailableSeatIds"] = SingleSeat });
 
         Result<int> generic = error;
         Result plain = error;

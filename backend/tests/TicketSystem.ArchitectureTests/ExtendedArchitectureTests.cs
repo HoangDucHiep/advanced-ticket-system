@@ -1,4 +1,5 @@
 using Shouldly;
+
 using TicketSystem.ArchitectureTests.Fixtures.BadModule;
 using TicketSystem.ArchitectureTests.Fixtures.BadModule.Application;
 using TicketSystem.ArchitectureTests.Fixtures.BadModule.Domain;

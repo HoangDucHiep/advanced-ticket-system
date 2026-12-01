@@ -18,10 +18,13 @@ internal sealed class GlobalExceptionHandler(
     {
         if (exception is OperationCanceledException && httpContext.RequestAborted.IsCancellationRequested)
         {
-            logger.LogInformation(
-                "Client aborted {Method} {Path}",
-                httpContext.Request.Method,
-                httpContext.Request.Path);
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation(
+                    "Client aborted {Method} {Path}",
+                    httpContext.Request.Method,
+                    httpContext.Request.Path);
+            }
             httpContext.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
             return true;
         }

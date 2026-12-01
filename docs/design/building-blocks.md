@@ -701,12 +701,21 @@ chỉ phụ thuộc ngoài chậm).
 
 | Thành phần | Quyết định |
 |---|---|
-| Analyzer | `AnalysisLevel` ở mức latest-recommended + `EnforceCodeStyleInBuild`; `.editorconfig` đã có |
-| Format | CI chạy kiểm `dotnet format` ở chế độ chỉ-xác-minh; không đạt ⇒ đỏ |
-| Test report | CI xuất báo cáo test (trx) và coverage (coverlet), upload artifact |
-| Môi trường dev | Compose có thêm Mailpit (SMTP dev) — đóng câu hỏi mở về email |
+| Analyzer | `AnalysisLevel` ở mức latest-recommended + `EnforceCodeStyleInBuild` trong `backend/Directory.Build.props`; mọi cảnh báo được sửa, chỉ tắt một luật khi có lý do ghi ngay trong `backend/.editorconfig`, phạm vi hẹp nhất có thể |
+| Format | CI chạy `dotnet format --verify-no-changes`; không đạt ⇒ đỏ. `.editorconfig` đặt `insert_final_newline = true` cho khớp đa số file hiện có |
+| Test report | CI xuất báo cáo test (trx) và coverage (coverlet, Cobertura), upload artifact `test-results` giữ 14 ngày; coverage chỉ để xem, không chặn |
+| Môi trường dev | Compose có thêm Mailpit (SMTP `1025`, giao diện `8025`) — đã đóng câu hỏi mở về email |
 | Hướng dẫn chạy | `backend/README.md` (compose, user-secrets, migrate, test) + thư mục `backend/http/` chứa file `.http` mẫu |
 | Script | `scripts/` (PowerShell + sh): dựng môi trường, reset DB, chạy test concurrency |
+
+**Luật đã tắt có lý do** (ghi cạnh luật trong `.editorconfig`):
+
+| Luật | Phạm vi | Lý do |
+|---|---|---|
+| CA1707 (tên có gạch dưới) | chỉ `tests/` | Tên test theo `Phương_thức_làm_gì_khi_nào` (C-29); code production vẫn bị kiểm |
+| CA1848 (LoggerMessage) | toàn repo | C-21 chọn message template; xem lại nếu đo thấy chi phí log |
+| CA1716, CA1711, CA1000 | toàn repo | Tên do design quy định: namespace `Shared`, kiểu `Error`, `IEventHandler<T>`, factory tĩnh của `Result<T>` (B1) |
+| CA1051, CA1822 | một file test mỗi luật | Kiểu mẫu cố ý sai của arch test; action MVC không được là `static` |
 
 **Vì sao chọn:** những việc lặp mà con người hay quên (format, báo cáo) giao cho CI; script giảm độ khó để người
 khác chạy lại dự án. **Không chọn:** hạ analyzer về mặc định (bỏ sót cảnh báo thật); coverage làm cổng chặn

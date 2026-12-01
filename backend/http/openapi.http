@@ -1,0 +1,10 @@
+# Development launchSettings.json (http profile) uses http://localhost:5142 (default Kestrel without launchSettings is http://localhost:5000).
+@baseUrl = http://localhost:5142
+
+# OpenAPI JSON specification (Development only; returns 404 in other environments).
+GET {{baseUrl}}/openapi/v1.json
+
+###
+
+# Scalar API reference UI (Development only; returns 404 in other environments).
+GET {{baseUrl}}/scalar/v1

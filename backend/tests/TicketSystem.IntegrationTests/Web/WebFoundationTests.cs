@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -133,7 +134,7 @@ public sealed class WebFoundationTests(WebFoundationFactory factory) : IClassFix
         var startsAt = body.GetProperty("startsAt").GetString()!;
         Regex.IsMatch(startsAt, @"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$")
             .ShouldBeTrue($"'{startsAt}' is not ISO-8601 with an offset");
-        DateTimeOffset.Parse(startsAt).ShouldBe(WebProbeController.SampleSnapshot.StartsAt);
+        DateTimeOffset.Parse(startsAt, CultureInfo.InvariantCulture).ShouldBe(WebProbeController.SampleSnapshot.StartsAt);
     }
 
     [Fact]
