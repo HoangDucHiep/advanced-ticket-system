@@ -673,9 +673,9 @@ chỉ phụ thuộc ngoài chậm).
 
 | Thành phần | Trách nhiệm | Luật |
 |---|---|---|
-| Project `tests/TicketSystem.Testing` | Dùng chung: fixture Postgres + Redis (Testcontainers) qua collection fixture; reset dữ liệu giữa test bằng Respawn; `ApiFactory` (`WebApplicationFactory`) cấp connection string từ container + `FakeTimeProvider`; helper tạo access token theo vai trò; helper concurrency (chạy N request qua rào đồng bộ, lặp N vòng, gom kết quả); cờ `Concurrency:UnsafeVariant` (xem "Hạ tầng test concurrency" ở [`concurrency.md`](concurrency.md)) | Container dựng một lần, dữ liệu reset mỗi test |
-| Project test mỗi module | `tests/Modules/TicketSystem.<Module>.Tests/`: unit domain + integration của module | Tạo khi module bắt đầu, theo template có sẵn; thấy `internal` qua `InternalsVisibleTo` |
-| Arch test mở rộng | Kiểm: `Domain/` không phụ thuộc EF Core / ASP.NET Core / Npgsql / Dapper; chỉ `<Module>Module` + controller là `public`; value object không có setter; repository chỉ cho `AggregateRoot`; `IDomainEvent` không nằm trong `.Contracts`; `IIntegrationEvent` chỉ nằm trong `.Contracts` và không chứa kiểu của `Domain/` | Nằm cùng `TicketSystem.ArchitectureTests` |
+| Project `tests/TicketSystem.Testing` | Thư viện (không phải project test) dùng chung: `ContainersFixture` (Postgres + Redis qua Testcontainers, dựng một lần cho mỗi collection; project test khai báo collection một dòng vì xUnit v2 chỉ nhận định nghĩa trong assembly có test); reset dữ liệu giữa test bằng Respawn; `ApiFactory` (`WebApplicationFactory`) cấp connection string từ container + `FakeTimeProvider`; helper tạo access token theo vai trò; helper concurrency (chạy N request qua rào đồng bộ, lặp N vòng, gom kết quả); cờ `Concurrency:UnsafeVariant` (xem "Hạ tầng test concurrency" ở [`concurrency.md`](concurrency.md)) | Container dựng một lần, dữ liệu reset mỗi test |
+| Project test mỗi module | `tests/Modules/TicketSystem.<Module>.Tests/`: unit domain + integration của module | Tạo khi module bắt đầu, theo `tests/Modules/README.md`; `tests/Modules/Directory.Build.props` cấp gói test và reference `TicketSystem.Testing`; `src/Modules/Directory.Build.props` cấp `InternalsVisibleTo` cho assembly tên `<AssemblyName>.Tests` |
+| Arch test mở rộng | Kiểm: `Domain/` không phụ thuộc EF Core / ASP.NET Core / Npgsql / Dapper; chỉ `<Module>Module`, controller và các command / query / request / response trong namespace `.Application` là `public` (controller public không thể dùng kiểu `internal` trong chữ ký, lỗi CS0051); value object không có setter; repository chỉ cho `AggregateRoot`; `IDomainEvent` không nằm trong `.Contracts`; `IIntegrationEvent` chỉ nằm trong `.Contracts` và không chứa kiểu của `Domain/` | Nằm cùng `TicketSystem.ArchitectureTests` |
 
 **Vì sao chọn:**
 
@@ -683,6 +683,14 @@ chỉ phụ thuộc ngoài chậm).
 - **Respawn** thay vì dựng DB lại: xoá dữ liệu nhanh hơn nhiều, giữ schema.
 - **Project test mỗi module**: test domain không phải kéo cả host; ranh giới module cũng là ranh giới test.
 - **Arch test bám base class (B9)**: các luật ở mục này kiểm được chính nhờ có điểm chung.
+
+**Quyết định chi tiết của M0-08:**
+
+- **Nạp assembly cho arch test**: project arch test reference Host; test phụ thuộc code production là bình thường, không module nào phụ thuộc ngược lại nên không tạo cạnh mới trong đồ thị D9. Luật viết thành hàm thuần trên tập `Type` để chạy cả trên kiểu mẫu cố ý sai, nhờ đó mỗi luật chứng minh được nó có thể đỏ.
+- **Reset dữ liệu**: Respawn bỏ qua bảng lịch sử migration của mọi schema (tên thật là `__ef_migrations_history` do quy ước snake_case của B14), và không xoá bảng schema / migration.
+- **Cờ `Concurrency:UnsafeVariant`**: chỉ `ApiFactory` đặt; **không có code production nào đọc nó**. Tên cờ ánh xạ tới một hiện thực sai của cùng interface, do assembly test đăng ký thay vào DI. Tên lạ ném lỗi để gõ nhầm không chạy nhầm cơ chế đúng.
+- **Rào đồng bộ**: rào bất đồng bộ (cổng + bộ đếm) thay cho `System.Threading.Barrier`, vì `Barrier` chặn luồng; chứng minh chồng lấn bằng số request đang bay tối đa trong mỗi vòng, đo ngay trong helper.
+- **Module mẫu**: hai module chỉ có trong `TicketSystem.Testing/Sample` (aggregate + value object, handler, endpoint theo policy `Customer`, migration thật), lớp dịch domain event ra integration event, module thứ hai nhận trong cùng transaction; handler lỗi ⇒ rollback cả hai.
 
 **Không chọn:** EF InMemory / SQLite (không có constraint / khoá thật — C-29); một project test chung cho mọi module
 (lẫn ngữ cảnh, build chậm); dựng container cho mỗi test class (chậm, flaky).

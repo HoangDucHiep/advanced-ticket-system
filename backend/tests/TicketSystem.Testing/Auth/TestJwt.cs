@@ -4,11 +4,11 @@ using System.Text;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
-namespace TicketSystem.IntegrationTests.Auth;
+namespace TicketSystem.Testing.Auth;
 
 /// <summary>
 /// Signs access tokens for tests, standing in for the Identity module that will issue them (M1-01).
-/// M0-08 moves this into the shared <c>TicketSystem.Testing</c> project.
+/// Shared by every test project.
 /// </summary>
 public static class TestJwt
 {

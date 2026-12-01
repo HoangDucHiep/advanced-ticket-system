@@ -1,0 +1,145 @@
+using System.Reflection;
+
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
+
+using Serilog.Core;
+
+using TicketSystem.IdentityAccess.Contracts;
+using TicketSystem.Testing.Auth;
+using TicketSystem.Testing.Sample;
+
+namespace TicketSystem.Testing;
+
+/// <summary>
+/// Boots the real host (<c>Program</c>) for tests (B18). Connection strings come from the containers, the clock is
+/// <see cref="Time"/>, the Identity role contract is <see cref="RoleProvider"/>, log events are captured in <see cref="Sink"/>.
+/// Call the <c>With...</c> methods and set the init properties before the first <c>CreateClient()</c>: the host is
+/// built lazily, once.
+/// </summary>
+public class ApiFactory : WebApplicationFactory<Program>
+{
+    /// <summary>Placeholder Postgres connection string for tests that never touch the database.</summary>
+    public const string OfflinePostgres = "Host=localhost;Database=unused;Username=unused;Password=unused";
+
+    /// <summary>Placeholder Redis connection string for tests that never touch Redis.</summary>
+    public const string OfflineRedis = "localhost:6379,abortConnect=false";
+
+    private readonly string _postgres;
+    private readonly string _redis;
+    private readonly List<Assembly> _applicationParts = [];
+    private bool _sampleModule;
+
+    /// <summary>Initializes a host that uses the containers of <paramref name="containers"/>.</summary>
+    public ApiFactory(ContainersFixture containers)
+        : this(containers.PostgresConnectionString, containers.RedisConnectionString)
+    {
+    }
+
+    /// <summary>Initializes a host with explicit connection strings (for example a dead port, to simulate an outage).</summary>
+    public ApiFactory(string postgres, string redis)
+    {
+        _postgres = postgres;
+        _redis = redis;
+        Tokens = new TestTokens(RoleProvider);
+    }
+
+    /// <summary>Gets or initializes the host environment name.</summary>
+    public string EnvironmentName { get; init; } = "Development";
+
+    /// <summary>Gets or initializes extra configuration, applied last (for example a broken <c>Jwt:Issuer</c>).</summary>
+    public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>
+    /// Gets or initializes the value of <c>Concurrency:UnsafeVariant</c>. Only this test-side factory ever sets the
+    /// flag; production code never reads it. See <see cref="UnsafeVariants"/>.
+    /// </summary>
+    public string? UnsafeVariant { get; init; }
+
+    /// <summary>Gets or initializes whether the host keeps its production <see cref="TimeProvider"/> instead of <see cref="Time"/>.</summary>
+    public bool UseSystemClock { get; init; }
+
+    /// <summary>Gets the clock the host uses. Advance it or set it to move the host's time.</summary>
+    public FakeTimeProvider Time { get; } = new(DateTimeOffset.UtcNow);
+
+    /// <summary>Gets the fake role contract of the Identity module.</summary>
+    public FakeUserRoleProvider RoleProvider { get; } = new();
+
+    /// <summary>Gets the token helper bound to <see cref="RoleProvider"/>.</summary>
+    public TestTokens Tokens { get; }
+
+    /// <summary>Gets the sink that receives every log event of the host, rendered as production JSON.</summary>
+    public CapturingSink Sink { get; } = new();
+
+    /// <summary>Loads the controllers of <paramref name="assembly"/> (test-only controllers).</summary>
+    public ApiFactory WithApplicationPart(Assembly assembly)
+    {
+        _applicationParts.Add(assembly);
+        return this;
+    }
+
+    /// <summary>Adds the test-only sample module (seats and audit) to the host: its controller, handlers and DbContexts.</summary>
+    public ApiFactory WithSampleModule()
+    {
+        _sampleModule = true;
+        return this;
+    }
+
+    /// <inheritdoc />
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment(EnvironmentName);
+        builder.UseSetting("ConnectionStrings:Postgres", _postgres);
+        builder.UseSetting("ConnectionStrings:Redis", _redis);
+
+        var settings = new Dictionary<string, string>
+        {
+            ["Jwt:Issuer"] = TestJwt.Issuer,
+            ["Jwt:Audience"] = TestJwt.Audience,
+            ["Jwt:SigningKey"] = TestJwt.SigningKey,
+        };
+        if (UnsafeVariant is not null)
+        {
+            settings[UnsafeVariants.SettingName] = UnsafeVariant;
+        }
+
+        foreach (var (key, value) in Settings)
+        {
+            settings[key] = value;
+        }
+
+        foreach (var (key, value) in settings)
+        {
+            builder.UseSetting(key, value);
+        }
+
+        // ConfigureTestServices runs after the host's own registrations, so these replace the production ones.
+        builder.ConfigureTestServices(services =>
+        {
+            if (!UseSystemClock)
+            {
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton<TimeProvider>(Time);
+            }
+
+            services.AddSingleton<IUserRoleProvider>(RoleProvider);
+            services.AddSingleton<ILogEventSink>(Sink);
+
+            var mvc = services.AddControllers();
+            foreach (var assembly in _applicationParts)
+            {
+                mvc.AddApplicationPart(assembly);
+            }
+
+            if (_sampleModule)
+            {
+                services.AddSampleModule();
+                mvc.AddApplicationPart(typeof(SampleModules).Assembly);
+            }
+        });
+    }
+}

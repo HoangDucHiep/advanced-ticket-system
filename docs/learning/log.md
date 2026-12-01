@@ -285,3 +285,19 @@ Câu hỏi chưa có đáp án: [`open-questions.md`](open-questions.md).
 **Còn mở**:
 - Chưa thử khôi phục từ dump (cần dữ liệu thật, M1-01).
 - EC2 chạy 24/7 tốn credit; người học đã chọn tắt máy sau khi xong M0.
+
+## 2026-12-01 — M0-08 Test foundation
+**Làm gì**: Project `tests/TicketSystem.Testing`: `ContainersFixture` (Postgres + Redis dựng một lần mỗi collection), `DatabaseReset` (Respawn), `ApiFactory` (container + `FakeTimeProvider` + JWT + bản giả vai trò), `TestTokens`, `ConcurrencyRunner`, `CapturingSink`, cờ `Concurrency:UnsafeVariant`; ba factory cũ của M0-05 / M0-06 / M0-07 thành lớp con mỏng của `ApiFactory`. Module mẫu hai schema chỉ trong test (aggregate, value object, handler, endpoint có policy, migration, domain event ra integration event, nhận trong cùng transaction). Sáu arch test mới trong `TicketSystem.ArchitectureTests`, mỗi luật kèm kiểu mẫu sai. Template project test module (`tests/Modules`) và `InternalsVisibleTo` (`src/Modules`). Ticket này AI viết cả test lẫn code (người học giao trọn M0-08 đến M0-10), khác mode `pair-tdd` gốc.
+**Vì sao làm thế này**: Mọi ticket sau chia sẻ một bộ công cụ nên test concurrency chạy cùng một cách. Luật kiến trúc viết thành hàm thuần trên tập kiểu để chứng minh được nó đỏ khi gặp kiểu sai; production code chưa có vi phạm nào để bắt. Cờ unsafe nằm hoàn toàn trong code test nên production không mang cơ chế sai.
+**Phương án khác và vì sao không**: Dựng DB lại cho mỗi test (chậm); đọc cờ unsafe trong production (kéo cơ chế sai vào bản chạy thật); thư viện arch test như NetArchTest / ArchUnitNET (thêm phụ thuộc, khó chạy trên kiểu mẫu tự dựng; reflection đủ cho sáu luật); `System.Threading.Barrier` (chặn luồng).
+**Test chứng minh, đỏ khi nào**: 14 lần cố ý phá code đều làm đúng test đỏ: collection thay bằng fixture mỗi class ⇒ `StartCount` là 2; bỏ `TablesToIgnore` của Respawn ⇒ mất bảng lịch sử migration; `TimeProvider.System` ⇒ giờ thật thay giờ giả; token ký sai khoá ⇒ 401; chạy tuần tự hoặc so le thay vì rào ⇒ `MaxInFlight` là 1 hoặc 4 thay vì 8; cờ unsafe trỏ về cơ chế đúng ⇒ không còn nhiều người thắng; log chữ thuần ⇒ lỗi parse JSON; bỏ `[Required]` ⇒ mã lỗi khác; publish sau commit ⇒ 500; không phát integration event ⇒ module thứ hai không ghi dòng nào; bỏ `[Authorize]` ⇒ 500 thay vì 401; aggregate cho claim hai lần ⇒ 200 thay vì 409. Sáu luật arch: mỗi luật có kiểu mẫu sai và test `*_rule_detects_*` khẳng định nó bị báo.
+**Vấp ở đâu**:
+- Tên bảng lịch sử migration thật là `__ef_migrations_history` (quy ước snake_case), không phải `__EFMigrationsHistory` như ticket ghi; Respawn phải bỏ qua cả hai tên ở mọi schema.
+- xUnit v2: `CollectionDefinition` phải nằm trong assembly có test, nên mỗi project test tự khai báo một dòng.
+- Controller public không nhận được command `internal` (CS0051): luật "chỉ module và controller là public" phải thêm ngoại lệ cho command / query / request / response của `.Application`.
+- Test "không có rào" (tạo task rồi chạy ngay, không cổng) không phát hiện được vì action chờ 50 ms nên vẫn chồng lấn; chỉ phát hiện được kiểu so le.
+- Project `TicketSystem.Testing` là thư viện nên phải đặt `IsTestProject=false`, nếu không `dotnet test` cố chạy nó và host test sập.
+**Còn mở**:
+- Luật `Domain/` không chạm hạ tầng chỉ quét chữ ký, field và biến cục bộ, không quét thân phương thức: `new SqlConnection()` không lộ ra chữ ký thì không bị bắt.
+- Chưa có lần phá code riêng cho nhánh "handler lỗi ⇒ rollback cả hai module" (lần phá "publish sau commit" làm test đỏ sớm hơn, ở nhánh thành công).
+- Ticket ghi `pair-tdd` nhưng người học chưa viết dòng code nào ở ticket này.

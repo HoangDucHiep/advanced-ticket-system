@@ -16,6 +16,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Production assemblies are loaded through the Host: it references all six modules, so their
+         assemblies (and the .Contracts assemblies beneath them) land in this project's output folder. -->
+    <ProjectReference Include="..\..\src\Host\TicketSystem.Api\TicketSystem.Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 
