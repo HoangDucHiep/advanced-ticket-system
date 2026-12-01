@@ -5,6 +5,7 @@ using TicketSystem.IdentityAccess;
 using TicketSystem.Inventory;
 using TicketSystem.Payment;
 using TicketSystem.Scheduling;
+using TicketSystem.Shared.Infrastructure.Observability;
 using TicketSystem.Shared.Infrastructure.Persistence;
 using TicketSystem.Shared.Infrastructure.Web;
 using TicketSystem.Ticketing;
@@ -16,6 +17,9 @@ var postgres = builder.Configuration.GetConnectionString("Postgres")
         "No ConnectionStrings:Postgres found. Please add it to appsettings.json or user secrets.");
 var redis = builder.Configuration.GetConnectionString("Redis")
     ?? throw new InvalidOperationException("Thiếu ConnectionStrings:Redis.");
+
+
+builder.Services.AddApiLogging(builder.Configuration);
 
 builder.Services.AddUnitOfWork(postgres);
 
@@ -41,17 +45,18 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.KnownProxies.Clear();
 });
 builder.Services.AddHealthChecks()
-    .AddNpgSql(postgres)
-    .AddRedis(redis);
+    .AddNpgSql(postgres, tags: [ObservabilityExtensions.ReadyTag], timeout: TimeSpan.FromSeconds(3))
+    .AddRedis(redis, tags: [ObservabilityExtensions.ReadyTag], timeout: TimeSpan.FromSeconds(3));
 
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+app.UseApiObservability();
 app.UseApiErrorHandling();
 
 app.MapControllers();
 app.MapApiDocs();
-app.MapHealthChecks("/health");
+app.MapHealthEndpoints();
 
 app.Run();
 

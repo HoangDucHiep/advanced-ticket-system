@@ -1,7 +1,7 @@
 # M0-07: Observability foundation — log JSON, correlation ID, `/health/live`, `/health/ready`
 
 Mode: you-implement-i-review
-Status: ready
+Status: done
 Blocked by: M0-05
 Traces to: FR-30
 Concurrency: —
@@ -33,7 +33,7 @@ restart app chỉ vì Redis chậm. Đây là phần đầu của FR-30 (metric 
 - [`coding-conventions.md`](../../../docs/design/coding-conventions.md) — C-21, C-22.
 
 ## Test
-Gợi ý — người học viết (Testcontainers Postgres + Redis thật, C-29; sink log bộ nhớ trong test).
+AI viết theo yêu cầu người học (Testcontainers Postgres + Redis thật, C-29; sink log bộ nhớ trong test).
 
 | Test | Khẳng định | Đỏ nếu… |
 |---|---|---|
@@ -45,6 +45,11 @@ Gợi ý — người học viết (Testcontainers Postgres + Redis thật, C-29
 | `Problem_trace_id_is_found_in_logs` | Gây `400`, lấy `traceId` từ body, tìm thấy dòng log JSON chứa nó | `traceId` không vào log, hoặc log không phải JSON |
 | `Hostile_correlation_id_is_sanitized` | Header quá dài / ký tự lạ ⇒ bị cắt hoặc thay bằng id sinh mới | Chép nguyên vào log |
 | `Old_health_endpoint_is_gone` | `/health` ⇒ `404` | Endpoint cũ còn |
+| `Ready_returns_200_when_dependencies_are_up` | Cả hai sống ⇒ `/health/ready` `200` (đối chứng cho hai test `503`) | Ready hỏng vì lý do khác |
+
+"Dừng" Postgres / Redis trong test = trỏ connection string tới một cổng không ai nghe. Stop rồi start lại container làm đổi
+cổng map; với app hai trường hợp như nhau (không nối được). Test ở
+`backend/tests/TicketSystem.IntegrationTests/Observability/`.
 
 ## Câu hỏi review
 1. Vì sao `live` không được gọi DB? Điều gì xảy ra với app khi Postgres chậm nếu `live` có gọi?
@@ -52,6 +57,6 @@ Gợi ý — người học viết (Testcontainers Postgres + Redis thật, C-29
 3. Vì sao `ready` không gọi hệ thống ngoài như Stripe (B17)?
 
 ## Done khi
-- [ ] Demo: `400` problem+json ⇒ tìm được `traceId` trong log JSON; tắt Redis ⇒ `/health/ready` đỏ, `/health/live` xanh
-- [ ] `/health` cũ đã bị gỡ; CI / compose không còn trỏ vào nó
-- [ ] Không log secret; log dùng message template
+- [x] Demo (bằng integration test, chưa chạy tay): `400` problem+json ⇒ tìm được `traceId` trong log JSON; Redis mất ⇒ `/health/ready` đỏ, `/health/live` xanh
+- [x] `/health` cũ đã bị gỡ; CI / compose không còn trỏ vào nó
+- [x] Không log secret; log dùng message template

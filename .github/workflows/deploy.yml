@@ -144,4 +144,4 @@ jobs:
             - name: Smoke test through the public domain
               env:
                   DOMAIN: ${{ vars.DOMAIN }}
-              run: curl -fsS --retry 10 --retry-delay 6 --retry-all-errors "https://${DOMAIN}/health"
+              run: curl -fsS --retry 10 --retry-delay 6 --retry-all-errors "https://${DOMAIN}/health/ready"

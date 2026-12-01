@@ -31,7 +31,7 @@ reverse proxy, cấu hình, migration) lộ ra sớm thay vì dồn đến lúc 
 | Deploy | **GitHub OIDC** lấy quyền AWS tạm thời; **SSM Run Command** chạy `deploy/deploy.sh <sha>` trên máy. Không có port 22, không có khoá lâu dài |
 | Phạm vi quyền | Role deploy chỉ được assume từ environment `production` của repo này; chỉ được `SendCommand` lên đúng instance đó |
 | Bí mật runtime | SSM Parameter Store (`/ticketsystem/prod/stack/*` cho compose, `/ticketsystem/prod/app/*` cho ứng dụng); `deploy.sh` ghi ra file quyền 600 trên máy |
-| Rollback | `deploy.sh` kiểm `/health` sau khi lên; thất bại thì chạy lại tag tốt gần nhất. Rollback tay = chạy lại workflow với SHA cũ |
+| Rollback | `deploy.sh` kiểm `/health/ready` sau khi lên; thất bại thì chạy lại tag tốt gần nhất. Rollback tay = chạy lại workflow với SHA cũ |
 | Migration | Áp tường minh trong bước deploy, trước khi bật bản mới (B14); không tự migrate khi khởi động |
 | Backup | `pg_dump` hằng đêm lên S3, giữ 7 ngày |
 | Chi phí | Khoảng 20 USD/tháng trừ vào credit; AWS Budget cảnh báo ở 5 USD thực tế và 15 USD dự báo; CPU credit `standard` để không phát sinh phí burst |
