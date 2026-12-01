@@ -8,6 +8,7 @@ using Microsoft.IdentityModel.Tokens;
 using Shouldly;
 
 using TicketSystem.IdentityAccess.Contracts;
+using TicketSystem.Testing.Auth;
 
 namespace TicketSystem.IntegrationTests.Auth;
 

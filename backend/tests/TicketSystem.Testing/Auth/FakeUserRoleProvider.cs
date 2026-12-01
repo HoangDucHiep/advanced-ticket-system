@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 
 using TicketSystem.IdentityAccess.Contracts;
 
-namespace TicketSystem.IntegrationTests.Auth;
+namespace TicketSystem.Testing.Auth;
 
 /// <summary>
 /// Test double for the role contract. The real one arrives with the Identity module (M1-01). Tests change a

@@ -68,6 +68,7 @@ bảng này là lý do mỗi bài toán bên dưới không tự sinh deadlock v
   `Concurrency:UnsafeVariant=<tên>` (chỉ có trong build test) thay cơ chế đúng bằng cơ chế sai, và
   khẳng định test **đỏ**. Đây là cách biến dòng "test này đỏ nếu…" thành thứ chạy được, không phải
   lời hứa.
+- **Rào chồng lấn đo được:** helper chạy N task chờ một cổng chung rồi mới gửi, và ghi số request đang bay tối đa trong từng vòng; test hạ tầng khẳng định bằng N.
 - **Đếm số lần đọc DB:** `DiagnosticListener` của Npgsql (hoặc wrapper đếm lệnh theo tag) — cho #9.
 
 ---

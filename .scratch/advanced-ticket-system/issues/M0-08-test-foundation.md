@@ -1,7 +1,7 @@
 # M0-08: Test foundation — `TicketSystem.Testing`, template test module, arch test, module mẫu
 
 Mode: pair-tdd
-Status: ready
+Status: done
 Blocked by: M0-04, M0-06, M0-07
 Traces to: —
 Concurrency: —
@@ -48,7 +48,7 @@ AI viết các test này trước. Nhóm 1 kiểm hạ tầng test; nhóm 2 là 
 | `Concurrency_helper_overlaps_requests` | N task chờ `Barrier` rồi mới gửi; lặp N vòng, gom đủ kết quả | Request không chồng lấn thật |
 | `UnsafeVariant_flag_switches_mechanism` | Bật `Concurrency:UnsafeVariant` ⇒ module mẫu dùng cơ chế sai và test mẫu **đỏ** | Cờ không có tác dụng |
 | `Domain_does_not_reference_infrastructure` | `Domain/` không tham chiếu EF Core, ASP.NET Core, Npgsql, Dapper | Domain kéo hạ tầng |
-| `Only_module_and_controllers_are_public` | Mỗi assembly `TicketSystem.<Module>` (không `.Contracts`) chỉ lộ `<Module>Module` + controller | Thêm một `public class` handler |
+| `Only_module_and_controllers_are_public` | Mỗi assembly `TicketSystem.<Module>` (không `.Contracts`) chỉ lộ `<Module>Module`, controller và command / query / request / response trong `.Application` mà controller cần | Thêm một `public class` handler |
 | `Value_objects_have_no_setters` | Mọi kiểu kế thừa `ValueObject` không có setter public | Có setter |
 | `Repositories_only_for_aggregate_roots` | Repository chỉ tham số hoá bằng `AggregateRoot<TId>` | Repository cho entity con |
 | `Domain_events_stay_inside_module` | Không kiểu `IDomainEvent` nào nằm trong assembly `.Contracts` | Domain event bị dùng làm hợp đồng |
@@ -67,6 +67,6 @@ thuộc mới vào module? Chọn và ghi lý do.
 3. Vì sao arch test có thể kiểm "chỉ aggregate root có repository" — điều gì ở M0-02 làm nó khả thi?
 
 ## Done khi
-- [ ] Các test trên xanh; CI chạy cả arch test mới
-- [ ] Không có kiểu `public` thừa trong 6 module hiện có (sửa nếu có)
-- [ ] Module mẫu nằm hoàn toàn trong project test, không lọt vào assembly production
+- [x] Các test trên xanh; CI chạy cả arch test mới
+- [x] Không có kiểu `public` thừa trong 6 module hiện có (sửa nếu có)
+- [x] Module mẫu nằm hoàn toàn trong project test, không lọt vào assembly production

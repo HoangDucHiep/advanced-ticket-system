@@ -1,0 +1,25 @@
+<Project>
+
+  <!-- MSBuild stops at the nearest Directory.Build.props, so import the one above first. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!-- Defaults for every module test project (tests/Modules/TicketSystem.<Module>.Tests): the test packages and
+       the shared TicketSystem.Testing project are already referenced, so a new project only names its module. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <Using Include="Xunit" />
+    <Using Include="Shouldly" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../TicketSystem.Testing/TicketSystem.Testing.csproj" />
+  </ItemGroup>
+
+</Project>

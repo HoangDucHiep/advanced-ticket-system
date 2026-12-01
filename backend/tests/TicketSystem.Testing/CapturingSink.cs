@@ -6,7 +6,7 @@ using Serilog.Events;
 
 using TicketSystem.Shared.Infrastructure.Observability;
 
-namespace TicketSystem.IntegrationTests.Observability;
+namespace TicketSystem.Testing;
 
 /// <summary>
 /// In-memory log sink. Each event is rendered with the production formatter (<see cref="LogFormatting.Json"/>),

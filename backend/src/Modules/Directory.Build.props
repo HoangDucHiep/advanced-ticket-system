@@ -1,0 +1,12 @@
+<Project>
+
+  <!-- MSBuild stops at the nearest Directory.Build.props, so import the one above first. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!-- Every module project (internal and .Contracts) shows its internals to the test project named
+       <AssemblyName>.Tests, so module tests can reach internal handlers and domain types (B18). -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="$(AssemblyName).Tests" />
+  </ItemGroup>
+
+</Project>

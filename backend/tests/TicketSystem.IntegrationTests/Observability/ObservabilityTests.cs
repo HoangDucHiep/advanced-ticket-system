@@ -4,7 +4,9 @@ using System.Text.Json;
 
 using Shouldly;
 
+using TicketSystem.IntegrationTests.Foundation;
 using TicketSystem.Shared.Infrastructure.Observability;
+using TicketSystem.Testing;
 
 namespace TicketSystem.IntegrationTests.Observability;
 
@@ -12,8 +14,11 @@ namespace TicketSystem.IntegrationTests.Observability;
 /// M0-07 — JSON logs, correlation ID, liveness vs readiness (FR-30, B17). A user who screenshots a
 /// problem+json error gives us its <c>traceId</c>; that value must lead to the request's log line.
 /// </summary>
-public sealed class ObservabilityTests(DependenciesFixture deps) : IClassFixture<DependenciesFixture>
+[Collection(ContainersCollection.Name)]
+public sealed class ObservabilityTests(ContainersFixture containers)
 {
+    private readonly Dependencies deps = new(containers);
+
     // B17: X-Correlation-Id is 1–64 characters from [A-Za-z0-9._-]; anything else is replaced by a new id.
     private const string ValidCorrelationIdPattern = "^[A-Za-z0-9._-]{1,64}$";
 

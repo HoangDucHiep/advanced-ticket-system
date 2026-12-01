@@ -29,6 +29,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\TicketSystem.Testing\TicketSystem.Testing.csproj" />
     <ProjectReference Include="..\..\src\Host\TicketSystem.Api\TicketSystem.Api.csproj" />
     <ProjectReference Include="..\..\src\Shared\TicketSystem.Shared.Infrastructure\TicketSystem.Shared.Infrastructure.csproj" />
   </ItemGroup>
