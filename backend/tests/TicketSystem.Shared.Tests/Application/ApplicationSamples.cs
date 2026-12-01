@@ -74,7 +74,7 @@ internal abstract class AbstractOnlyHandler : ICommandHandler<AbstractOnlyComman
 /// <summary>Looks like a handler but implements no handler interface: must NOT be registered.</summary>
 internal sealed class LooksLikeAHandler
 {
-    public Task<Result<string>> HandleAsync(GreetCommand command, CancellationToken cancellationToken) =>
+    public static Task<Result<string>> HandleAsync(GreetCommand command, CancellationToken cancellationToken) =>
         Task.FromResult<Result<string>>("not registered");
 }
 

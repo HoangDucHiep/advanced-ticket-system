@@ -25,8 +25,28 @@ jobs:
                   global-json-file: backend/global.json
 
             - run: dotnet restore
+
+            # Verify only: a badly formatted or style-violating file fails the build instead of being rewritten.
+            - run: dotnet format TicketSystem.sln --no-restore --verify-no-changes
+
             - run: dotnet build --no-restore --configuration Release
-            - run: dotnet test --no-build --configuration Release
+
+            # trx = per-test results, coverage = Cobertura from coverlet. Coverage is reported, never a gate (C-30).
+            - run: >-
+                  dotnet test --no-build --configuration Release
+                  --logger "trx;LogFileName=test-results.trx"
+                  --collect:"XPlat Code Coverage"
+                  --results-directory ../TestResults
+
+            - uses: actions/upload-artifact@v4
+              if: always()
+              with:
+                  name: test-results
+                  path: |
+                      TestResults/**/*.trx
+                      TestResults/**/coverage.cobertura.xml
+                  if-no-files-found: warn
+                  retention-days: 14
 
     # The image that deploy.yml would push must build on every PR; nothing is pushed here.
     docker-build:

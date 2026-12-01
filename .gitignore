@@ -22,3 +22,6 @@ tfplan
 # Values remembered by scripts/setup-production.sh
 .env.*
 !.env.example
+
+# Test output (trx, coverage) written by CI and local runs
+TestResults/

@@ -1,6 +1,8 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+
 using Shouldly;
+
 using TicketSystem.Shared.Abstractions.Domain;
 
 namespace TicketSystem.Shared.Tests.Domain;

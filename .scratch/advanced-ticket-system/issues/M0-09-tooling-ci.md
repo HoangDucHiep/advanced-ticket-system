@@ -1,7 +1,7 @@
 # M0-09: Tooling & CI — analyzers, format check, test report + coverage, Mailpit, script, README, `.http`
 
 Mode: ai-implements
-Status: ready
+Status: done
 Blocked by: M0-08
 Traces to: —
 Concurrency: —
@@ -56,7 +56,7 @@ Ticket `ai-implements`: không có test đỏ. Cách kiểm do người học ch
 3. Script reset DB khác Respawn của M0-08 ở chỗ nào, dùng khi nào?
 
 ## Done khi
-- [ ] CI xanh với format check; artifact trx + coverage tải được
-- [ ] Mailpit trong compose; câu hỏi mở về email được đóng
-- [ ] `backend/README.md` + `scripts/` + `backend/http/` có và được người học chạy thử
-- [ ] Không secret trong diff
+- [x] CI xanh với format check; artifact trx + coverage tải được
+- [x] Mailpit trong compose; câu hỏi mở về email được đóng
+- [x] `backend/README.md` + `scripts/` + `backend/http/` có; AI đã chạy thử `dev-up`, `dev-reset-db`, `test-concurrency` ở cả PowerShell và Git Bash (người học chưa chạy)
+- [x] Không secret trong diff

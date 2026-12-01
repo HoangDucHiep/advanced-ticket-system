@@ -9,9 +9,9 @@ namespace TicketSystem.ArchitectureTests.Fixtures.BadModule.Domain
     /// <summary>Domain type that references ASP.NET Core and EF Core.</summary>
     public sealed class DomainThatUsesInfrastructure
     {
-        public Microsoft.AspNetCore.Http.HttpContext? Context { get; } = null;
+        public Microsoft.AspNetCore.Http.HttpContext? Context { get; }
 
-        public Microsoft.EntityFrameworkCore.DbContext? Db() => null;
+        public static Microsoft.EntityFrameworkCore.DbContext? Db() => null;
     }
 
     public readonly record struct GoodId(Guid Value) : IEntityId<GoodId>

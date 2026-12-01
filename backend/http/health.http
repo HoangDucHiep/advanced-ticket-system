@@ -1,0 +1,10 @@
+# Development launchSettings.json (http profile) uses http://localhost:5142 (default Kestrel without launchSettings is http://localhost:5000).
+@baseUrl = http://localhost:5142
+
+# Liveness probe: 200 = API process is up; 503 = liveness check failed (unhealthy).
+GET {{baseUrl}}/health/live
+
+###
+
+# Readiness probe: 200 = Postgres and Redis are reachable; 503 = Postgres or Redis is unavailable.
+GET {{baseUrl}}/health/ready

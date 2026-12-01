@@ -301,3 +301,17 @@ Câu hỏi chưa có đáp án: [`open-questions.md`](open-questions.md).
 - Luật `Domain/` không chạm hạ tầng chỉ quét chữ ký, field và biến cục bộ, không quét thân phương thức: `new SqlConnection()` không lộ ra chữ ký thì không bị bắt.
 - Chưa có lần phá code riêng cho nhánh "handler lỗi ⇒ rollback cả hai module" (lần phá "publish sau commit" làm test đỏ sớm hơn, ở nhánh thành công).
 - Ticket ghi `pair-tdd` nhưng người học chưa viết dòng code nào ở ticket này.
+
+## 2026-12-01 — M0-09 Tooling và CI
+**Làm gì**: `AnalysisLevel=latest-recommended` + `EnforceCodeStyleInBuild` ở `Directory.Build.props`, sửa hoặc cấu hình hết cảnh báo lộ ra (build 0 cảnh báo, vẫn `TreatWarningsAsErrors`). CI: bước `dotnet format --verify-no-changes`, `dotnet test` xuất trx + coverage Cobertura, upload artifact `test-results`. Mailpit trong `docker-compose.yml`, đóng câu Q31. `scripts/` (dev-up, dev-reset-db, test-concurrency, mỗi cái có `.ps1` và `.sh`), `backend/README.md`, `backend/http/` (health, OpenAPI). Phần cơ khí do Antigravity CLI (Mailpit, `.http`, Q31) và Copilot CLI (scripts, README) viết; subagent sửa cảnh báo; AI review và chạy thử.
+**Vì sao làm thế này**: Format và báo cáo giao cho máy để không ai phải nhớ. Luật analyzer mặc định bỏ sót những lỗi như log tính tham số khi level tắt (CA1873), phương thức lẽ ra static (CA1822), mảng hằng cấp phát lại (CA1861). Chỉ tắt luật khi design đã quy định điều ngược lại, và ghi lý do cạnh luật.
+**Phương án khác và vì sao không**: `#pragma` / `[SuppressMessage]` rải trong code (khó thấy, khó tìm); đổi tên `Result<T>.Success`, `Error`, `IEventHandler<T>` cho vừa luật (mâu thuẫn tên trong design); bỏ cả `insert_final_newline` (83/139 file đã có newline cuối, nên đổi cấu hình ít tốn hơn đổi 76 file); coverage làm cổng chặn (C-30).
+**Test chứng minh, đỏ khi nào**: Làm bẩn một file (thụt lề sai, dòng trắng thừa) ⇒ `dotnet format --verify-no-changes` thoát mã 2 báo WHITESPACE, hoàn tác ⇒ mã 0. `test-concurrency` ở cả hai shell chỉ chạy đúng 2 test có `Category=Concurrency`, không chạy cả bộ. `dev-reset-db`: tạo bảng, reset ⇒ bảng biến mất, trả lời `no` ở lời nhắc ⇒ không đổi gì.
+**Vấp ở đâu**:
+- `psql --command` không nội suy biến `:name`, chỉ nội suy khi SQL đi qua stdin: bản script đầu (do Copilot CLI viết) hỏng ở lần chạy đầu, phải đổi sang pipe vào stdin.
+- Cảnh báo CA1822 trên action `Boom` của controller test: biến thành `static` làm test đỏ vì MVC không định tuyến action tĩnh, nên giữ instance và tắt luật cho đúng file đó.
+- Cổng 5432 / 6379 trên máy người học đã bị container khác chiếm: `dev-up` báo lỗi cổng; đặt `POSTGRES_PORT` / `REDIS_PORT` trong `.env` để chạy song song, nhưng script vẫn in cổng mặc định.
+**Còn mở**:
+- Người học chưa tự chạy README từ máy sạch.
+- `dev-up` in cổng cố định thay vì đọc `.env`.
+- `dev-reset-db` chưa chạy migration thật (chưa có migration, M1-01).
