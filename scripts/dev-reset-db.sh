@@ -54,4 +54,5 @@ run_psql 'DROP DATABASE IF EXISTS :"target_db";'
 run_psql 'CREATE DATABASE :"target_db";'
 
 printf '\n== apply migrations ==\n'
-printf 'No real migration exists yet; migrations arrive with M1-01.\n'
+printf 'About to run: dotnet run --project backend/src/Host/TicketSystem.Api -- migrate\n'
+dotnet run --project backend/src/Host/TicketSystem.Api -- migrate

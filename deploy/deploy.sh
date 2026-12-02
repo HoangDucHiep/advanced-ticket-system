@@ -44,8 +44,8 @@ wait_healthy() {
 }
 
 run_migrations() {
-    # The first real migrations arrive with M1-01; until then the stack has no "migrate" service.
-    if "${COMPOSE[@]}" config --services | grep -qx migrate; then
+    # "migrate" lives in the "tools" profile, which "config --services" hides unless the profile is named.
+    if "${COMPOSE[@]}" --profile tools config --services | grep -qx migrate; then
         log "running migrations"
         "${COMPOSE[@]}" run --rm migrate
     else

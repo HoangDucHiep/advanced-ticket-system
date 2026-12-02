@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using TicketSystem.IdentityAccess.Contracts;
+using TicketSystem.IdentityAccess.Infrastructure;
 using TicketSystem.Shared.Abstractions.Application;
 
 namespace TicketSystem.IdentityAccess.Auth;
@@ -15,7 +15,7 @@ internal static class AuthRegistration
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, CurrentUser>();
         services.AddScoped<IAuthorizationHandler, RoleAuthorizationHandler>();
-        services.TryAddSingleton<IUserRoleProvider, UnavailableUserRoleProvider>();
+        services.AddSingleton<IUserRoleProvider, DatabaseUserRoleProvider>();
 
         var authorization = services.AddAuthorizationBuilder();
         foreach (var role in Roles.All)

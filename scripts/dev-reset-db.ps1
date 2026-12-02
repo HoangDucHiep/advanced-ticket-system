@@ -53,4 +53,6 @@ Invoke-DatabaseCommand 'CREATE DATABASE :"target_db";'
 
 Write-Host ''
 Write-Host '== apply migrations =='
-Write-Host 'No real migration exists yet; migrations arrive with M1-01.'
+Write-Host 'About to run: dotnet run --project backend/src/Host/TicketSystem.Api -- migrate'
+& dotnet run --project backend/src/Host/TicketSystem.Api -- migrate
+exit $LASTEXITCODE

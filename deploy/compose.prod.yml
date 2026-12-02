@@ -38,6 +38,25 @@ services:
                 condition: service_healthy
         mem_limit: 768m
 
+    # One-shot: applies the database migrations and exits. deploy.sh runs it with "compose run --rm migrate" before
+    # "up -d". The "tools" profile keeps "up" from starting it; "run" on a named service still works.
+    migrate:
+        image: ${API_IMAGE:-ghcr.io/hoangduchiep/advanced-ticket-system-api}:${IMAGE_TAG:?IMAGE_TAG is required}
+        profiles: ["tools"]
+        command: ["migrate"]
+        restart: "no"
+        env_file:
+            - path: app.env
+              required: false
+        environment:
+            ASPNETCORE_ENVIRONMENT: Production
+            ConnectionStrings__Postgres: Host=postgres;Database=ticketsystem;Username=ticket;Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+            ConnectionStrings__Redis: redis:6379
+        depends_on:
+            postgres:
+                condition: service_healthy
+        mem_limit: 512m
+
     postgres:
         image: postgres:17-alpine
         restart: unless-stopped
