@@ -523,7 +523,7 @@ thuật ngữ `Theater manager`, `Gate staff` trong `GLOSSARY.md`.
 | `changed_by` | `uuid` | không | |
 | `changed_at` | `timestamptz` | không | |
 
-Index: `(user_id, id)`. Append-only: `REVOKE UPDATE, DELETE`.
+Index: `(user_id, id)`. Append-only: migration chạy `REVOKE UPDATE, DELETE` khỏi role đang chạy migration (cũng là role ứng dụng). Đây là lớp chặn lệnh sửa / xoá lỡ tay từ ứng dụng, **không** phải bảo đảm tuyệt đối: chủ bảng hoặc superuser cấp lại được; bảo đảm thật cần tách role migration và role ứng dụng (chưa làm). FK `user_id` → `users` với `ON DELETE RESTRICT` để lịch sử không bị xoá dây chuyền.
 
 ### `identity.refresh_tokens`
 

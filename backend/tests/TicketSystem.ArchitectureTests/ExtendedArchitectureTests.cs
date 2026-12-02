@@ -52,7 +52,10 @@ public sealed class ExtendedArchitectureTests
     [Fact]
     public void Public_surface_rule_detects_public_handler() =>
         ArchitectureRules.SuperfluousPublicTypes(
-                [typeof(PublicHandler), typeof(BadModuleModule), typeof(Fixtures.BadModule.Application.PlaceOrderCommand)],
+                [
+                    typeof(PublicHandler), typeof(BadModuleModule), typeof(Fixtures.BadModule.Application.PlaceOrderCommand),
+                    typeof(Fixtures.BadModule.Infrastructure.Migrations.AddThings),
+                ],
                 "BadModule")
             .ShouldHaveSingleItem()
             .ShouldContain("PublicHandler");

@@ -107,3 +107,9 @@ namespace TicketSystem.ArchitectureTests.Fixtures.BadModule.Application
         public DateTimeOffset OccurredAt { get; } = DateTimeOffset.UtcNow;
     }
 }
+
+namespace TicketSystem.ArchitectureTests.Fixtures.BadModule.Infrastructure.Migrations
+{
+    /// <summary>Allowed: EF scaffolds migrations as public classes.</summary>
+    public sealed class AddThings;
+}

@@ -125,7 +125,7 @@ các ghế đó trên sơ đồ và để người xem chọn lại. Không endp
 ### `POST /api/auth/login`
 
 **Auth**: không. **Rate limit**: `login` (10/phút/IP).
-Body `{ email, password }`. `200` — `{ "accessToken", "accessTokenExpiresAt", "refreshToken" }`.
+Body `{ email, password }`. `200` — `{ "accessToken", "accessTokenExpiresAt", "refreshToken" }` (`refreshToken` có từ M2-03). Email sai định dạng cũng trả `401 INVALID_CREDENTIALS`, không `400`, để không lộ luật kiểm tra.
 
 | Status | `code` |
 |---|---|
@@ -148,7 +148,7 @@ Body `{ refreshToken }`. `200` — cặp token mới (rotation, bài toán #6).
 
 ### `GET /api/auth/me`
 
-**Auth**: Bearer. `200` — `{ id, email, role }` (vai trò **hiện hành**, đọc từ DB/cache).
+**Auth**: Bearer. `200` — `{ id, email, role }` (vai trò **hiện hành**, đọc từ DB/cache). Token còn hạn nhưng user không còn ⇒ `404 USER_NOT_FOUND`.
 
 ### `GET /api/admin/users` — `FR-29`
 

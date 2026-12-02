@@ -315,3 +315,18 @@ Câu hỏi chưa có đáp án: [`open-questions.md`](open-questions.md).
 - Người học chưa tự chạy README từ máy sạch.
 - `dev-up` in cổng cố định thay vì đọc `.env`.
 - `dev-reset-db` chưa chạy migration thật (chưa có migration, M1-01).
+
+## 2026-12-02 — M1-01 Identity: đăng ký, đăng nhập, `/me`, contract vai trò, seed
+**Làm gì**: Module thật đầu tiên theo khuôn M0. Domain `User` (aggregate, `Register` luôn ra `Customer`, `Provision` cho seed), value object `Email` (trim, chữ thường, kiểm định dạng), `Role`, `UserErrors`, domain event `UserRegistered`. Handler register / login / me theo bảng bước B7. `UserRepository` dịch `23505` của đúng index `ux_users_email` thành `EMAIL_TAKEN`. `Pbkdf2CredentialHasher` (PasswordHasher của ASP.NET Core, hash giả khi email lạ), `JwtAccessTokenIssuer` (HS256 bằng chính `JwtOptions`, claim `sub` + `jti`, 15 phút, không có `role`), `DatabaseUserRoleProvider` thay bản giữ chỗ fail-closed của M0-06. Cơ chế dùng chung: `IModuleMigration` + lệnh `migrate` + cờ `Database:MigrateOnStartup`, `IModuleSeeder` + lệnh `seed` (từ chối ở Production). Migration `AddUsers` kèm `REVOKE UPDATE, DELETE` cho `role_changes`; service `migrate` trong compose production. AI viết test và bản tham chiếu, người học gõ production code theo hướng dẫn.
+**Vì sao làm thế này**: Token chỉ nói "ai gọi", vai trò đọc DB mỗi request nên thu quyền có hiệu lực ngay (BR-26); cache Redis chờ tới khi có luồng đổi vai trò (M2-04). Unique index là chốt chặn thật cho đăng ký song song, bước kiểm trước chỉ cho lỗi đẹp ở đường thường. Ba lối ra lỗi login giống hệt nhau, và hash vẫn chạy khi email lạ, để không lộ email nào tồn tại. Role provider dùng connection riêng vì authorization chạy trước khi handler mở unit of work.
+**Phương án khác và vì sao không**: Vai trò trong claim (thu quyền chậm); chỉ kiểm email trong code (đua thì trùng); hai mã lỗi login khác nhau (dò được email); `INSERT` tay khi seed (bỏ qua luật domain); tự migrate khi khởi động ở mọi môi trường (nhiều instance tranh nhau); response nằm ở `Api/Responses` (controller public không dùng được kiểu internal, Application không được phụ thuộc Api).
+**Test chứng minh, đỏ khi nào**: 37 test; khi dựng bản tham chiếu đã phá code 19 lần: bỏ dịch `23505` ⇒ 19/20 request song song ra 500; trả thêm `passwordHash` ⇒ lộ trường; đăng ký ra `Administrator` ⇒ sai vai trò; email lạ trả lỗi khác ⇒ 404 thay 401; đọc vai trò từ claim ⇒ `/me` thấy vai trò cũ; còn bản giữ chỗ ⇒ admin 403; ký sai khoá / issuer / thời hạn ⇒ token bị từ chối; seed không kiểm tồn tại ⇒ trùng; bỏ CHECK chữ thường / vai trò / REVOKE ⇒ test migration đỏ; bỏ `[MinLength(10)]` ⇒ 201 thay 400; không chữ thường hoá ⇒ 500 vì CHECK chặn; bỏ `[Authorize]` ở `me` ⇒ 404. Bỏ bước `EmailExistsAsync` thì không test nào đỏ: đúng như thiết kế, constraint mới là chốt chặn.
+**Vấp ở đâu**:
+- Test seed đỏ trên máy người học vì host test ở Development nạp user-secrets (có `Seed:Password`); `ApiFactory` giờ bỏ nguồn user-secrets để test không phụ thuộc máy.
+- `[property: Required]` trên record positional làm mọi request 500; attribute phải đặt trên tham số.
+- Migration sinh ra là class public và dính CA1861: `.editorconfig` đánh dấu `generated_code`, arch rule miễn `Infrastructure.Migrations`; dòng REVOKE viết tay sẽ mất nếu sinh lại migration.
+- `dotnet ef` dùng `tests/TicketSystem.Testing` làm startup project (có gói Design, không đòi cấu hình host).
+**Còn mở**:
+- Câu review 2 mới nêu được constraint, chưa nêu vì sao giữ cả bước kiểm trước; câu 3 nhầm rằng DB chuẩn hoá chữ thường (thực ra domain chuẩn hoá, CHECK chỉ từ chối). Đáp án ở chat.
+- Chưa có test đo thời gian (timing) giữa email lạ và sai mật khẩu.
+- `REVOKE` chỉ là lớp chặn lỡ tay; bảo đảm thật cần tách role migration và role ứng dụng.

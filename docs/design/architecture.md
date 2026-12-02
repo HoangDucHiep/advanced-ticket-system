@@ -452,19 +452,19 @@ sequenceDiagram
     participant DB as Postgres (1 transaction)
 
     C->>H: POST + Idempotency-Key + JWT
-    H->>H: xác thực JWT; vai trò hỏi IdentityAccess.Contracts (cache theo role_version)
+    H->>H: xác thực JWT, hỏi vai trò ở IdentityAccess.Contracts (cache theo role_version)
     H->>B: BookingController → handler giữ ghế
-    B->>DB: BEGIN; chiếm idempotency key (trùng ⇒ chờ rồi trả kết quả cũ); savepoint
+    B->>DB: BEGIN, chiếm idempotency key (trùng ⇒ chờ rồi trả kết quả cũ), savepoint
     B->>S: đọc suất (khoá chia sẻ dòng suất), giờ bắt đầu, giá theo loại ghế (R9)
     B->>DB: khoá quota (người xem, suất) rồi đếm ghế Held + Sold ≤ 10 (ADR-0007)
     B->>I: giữ ghế (danh sách ghế, hold_id, held_until)
     I->>DB: khoá các ghế theo id tăng dần, kiểm trạng thái, đổi sang Held có điều kiện
     I-->>B: ghế giữ được / ghế thất bại
     alt thiếu ghế
-        B->>DB: quay về savepoint; lưu kết quả 409 vào bản ghi idempotency; COMMIT
+        B->>DB: quay về savepoint, lưu kết quả 409 vào bản ghi idempotency, COMMIT
         B-->>C: 409 + danh sách ghế đã có người
     else đủ n ghế
-        B->>DB: tạo booking + dòng giá đã chốt + lịch sử; lưu kết quả 201; COMMIT
+        B->>DB: tạo booking + dòng giá đã chốt + lịch sử, lưu kết quả 201, COMMIT
         B-->>C: 201 + booking, expires_at
     end
 ```
@@ -522,7 +522,7 @@ flowchart LR
     end
     SSM --> EC2
     GHCR -. pull .-> API
-    PARAM[(SSM Parameter Store)] -. .env .-> EC2
+    PARAM[(SSM Parameter Store)] -. ".env" .-> EC2
     PG -. pg_dump hằng đêm .-> S3[(S3 backup, 7 ngày)]
     User[Người dùng] --> Caddy
 ```

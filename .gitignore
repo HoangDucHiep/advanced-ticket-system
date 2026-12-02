@@ -25,3 +25,6 @@ tfplan
 
 # Test output (trx, coverage) written by CI and local runs
 TestResults/
+
+# Learner guides with code (chat-equivalent, not docs): kept local
+.scratch/guides/

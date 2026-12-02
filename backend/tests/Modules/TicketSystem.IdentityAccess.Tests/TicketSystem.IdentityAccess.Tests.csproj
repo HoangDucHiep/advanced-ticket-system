@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Modules\IdentityAccess\TicketSystem.IdentityAccess\TicketSystem.IdentityAccess.csproj" />
+    <ProjectReference Include="..\..\..\src\Modules\IdentityAccess\TicketSystem.IdentityAccess.Contracts\TicketSystem.IdentityAccess.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

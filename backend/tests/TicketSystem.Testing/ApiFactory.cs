@@ -3,6 +3,7 @@ using System.Reflection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
@@ -10,6 +11,7 @@ using Microsoft.Extensions.Time.Testing;
 using Serilog.Core;
 
 using TicketSystem.IdentityAccess.Contracts;
+using TicketSystem.Shared.Infrastructure.Persistence;
 using TicketSystem.Testing.Auth;
 using TicketSystem.Testing.Sample;
 
@@ -60,13 +62,25 @@ public class ApiFactory : WebApplicationFactory<Program>
     /// </summary>
     public string? UnsafeVariant { get; init; }
 
+    /// <summary>
+    /// Gets or initializes whether the host applies every module migration before it serves requests (B14). Off by
+    /// default: factories without a database never connect. Needs a reachable Postgres, so use it with the containers.
+    /// </summary>
+    public bool MigrateOnStartup { get; init; }
+
+    /// <summary>
+    /// Gets or initializes whether the host keeps the real <see cref="IUserRoleProvider"/> (reads <c>identity.users</c>)
+    /// instead of <see cref="RoleProvider"/>. Needs a database with the identity schema.
+    /// </summary>
+    public bool UseRealRoleProvider { get; init; }
+
     /// <summary>Gets or initializes whether the host keeps its production <see cref="TimeProvider"/> instead of <see cref="Time"/>.</summary>
     public bool UseSystemClock { get; init; }
 
     /// <summary>Gets the clock the host uses. Advance it or set it to move the host's time.</summary>
     public FakeTimeProvider Time { get; } = new(DateTimeOffset.UtcNow);
 
-    /// <summary>Gets the fake role contract of the Identity module.</summary>
+    /// <summary>Gets the fake role contract of the Identity module (unused when <see cref="UseRealRoleProvider"/> is set).</summary>
     public FakeUserRoleProvider RoleProvider { get; } = new();
 
     /// <summary>Gets the token helper bound to <see cref="RoleProvider"/>.</summary>
@@ -93,6 +107,18 @@ public class ApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(EnvironmentName);
+
+        // Tests must not depend on the machine: in Development the host also reads the developer's user-secrets
+        // (connection strings, Seed:Password...), which would leak into the test host. Drop that source.
+        builder.ConfigureAppConfiguration((_, configuration) =>
+        {
+            foreach (var source in configuration.Sources.OfType<JsonConfigurationSource>()
+                         .Where(source => source.Path == "secrets.json").ToList())
+            {
+                configuration.Sources.Remove(source);
+            }
+        });
+
         builder.UseSetting("ConnectionStrings:Postgres", _postgres);
         builder.UseSetting("ConnectionStrings:Redis", _redis);
 
@@ -106,6 +132,8 @@ public class ApiFactory : WebApplicationFactory<Program>
         {
             settings[UnsafeVariants.SettingName] = UnsafeVariant;
         }
+
+        settings[ModuleMigrations.MigrateOnStartupKey] = MigrateOnStartup ? "true" : "false";
 
         foreach (var (key, value) in Settings)
         {
@@ -126,7 +154,11 @@ public class ApiFactory : WebApplicationFactory<Program>
                 services.AddSingleton<TimeProvider>(Time);
             }
 
-            services.AddSingleton<IUserRoleProvider>(RoleProvider);
+            if (!UseRealRoleProvider)
+            {
+                services.AddSingleton<IUserRoleProvider>(RoleProvider);
+            }
+
             services.AddSingleton<ILogEventSink>(Sink);
 
             var mvc = services.AddControllers();

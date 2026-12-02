@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.HttpOverrides;
 
+using TicketSystem.Api;
 using TicketSystem.Booking;
 using TicketSystem.IdentityAccess;
 using TicketSystem.Inventory;
@@ -34,6 +35,10 @@ builder.Services
 builder.Services.AddControllers().AddApiJson();
 
 builder.Services.AddJwtAuthentication();
+if (builder.Configuration.GetValue<bool>(ModuleMigrations.MigrateOnStartupKey))
+{
+    builder.Services.AddMigrateOnStartup();
+}
 
 builder.Services.AddApiErrorHandling();
 builder.Services.AddApiDocs();
@@ -52,6 +57,11 @@ builder.Services.AddHealthChecks()
     .AddRedis(redis, tags: [ObservabilityExtensions.ReadyTag], timeout: TimeSpan.FromSeconds(3));
 
 var app = builder.Build();
+if (await HostCommands.TryRunAsync(app, args) is { } exitCode)
+{
+    return exitCode;
+}
+
 
 app.UseForwardedHeaders();
 app.UseApiObservability();
@@ -65,5 +75,7 @@ app.MapApiDocs();
 app.MapHealthEndpoints();
 
 app.Run();
+
+return 0;
 
 public partial class Program;

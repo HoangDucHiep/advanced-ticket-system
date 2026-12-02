@@ -365,7 +365,7 @@ Quy ước còn lại cho domain:
 
 | Khối | Quy ước |
 |---|---|
-| Aggregate root | `internal sealed`; setter `private`; constructor `private` (thêm constructor rỗng `private` cho EF); tạo bằng factory tĩnh trả `Result<T>`; đổi trạng thái bằng method có tên nghiệp vụ trả `Result` (vd đăng ký người dùng, đổi vai trò) |
+| Aggregate root | `internal sealed`; setter `private`; constructor `private` (thêm constructor rỗng `private` cho EF); tạo bằng factory tĩnh, trả `Result<T>` **khi factory có thể thất bại** (đầu vào đã là value object hợp lệ thì trả thẳng aggregate, ví dụ `User.Register` sau `Email.Create`); đổi trạng thái bằng method có tên nghiệp vụ trả `Result` (vd đăng ký người dùng, đổi vai trò) |
 | Enum trạng thái | C# `enum`, lưu DB dạng `text` (quy ước ở B14) khớp `CHECK` ở [`data-model.md`](data-model.md) |
 | Thời gian | Luôn nhận `now` kiểu `DateTimeOffset` từ ngoài vào (handler lấy từ `TimeProvider`) — domain không tự đọc đồng hồ |
 | Lỗi | `<Aggregate>Errors` cạnh aggregate (B1) |
@@ -519,7 +519,8 @@ domain event không đổi.
 | `ModuleDbContext` (base) | Mỗi module kế thừa; đặt default schema của module; áp quy ước chung | Một module một context, chỉ map bảng schema mình (D5) |
 | Quy ước tên | Tên bảng / cột **snake_case** (package `EFCore.NamingConventions`) | Khớp [`data-model.md`](data-model.md) mà không phải `ToTable` / `HasColumnName` từng chỗ |
 | Quy ước kiểu | `DateTimeOffset` ⇒ `timestamptz`; enum ⇒ `text`; mọi `IEntityId` có converter tự động | Khớp B9, C-07 |
-| Migration | Mỗi module một bộ migration ở `Infrastructure/Migrations`, bảng lịch sử migration nằm trong schema của module | Áp bằng CLI cho môi trường thật; tự động khi khởi động ở Development và trong test fixture. Migration đầu tiên của mỗi schema tạo schema; extension `btree_gist` khai báo trong migration (Testcontainers không chạy init script) |
+| Migration | Mỗi module một bộ migration ở `Infrastructure/Migrations`, bảng lịch sử migration nằm trong schema của module | Mỗi module đăng ký một `IModuleMigration` (`AddModuleMigration<TContext>(schema)`). Môi trường thật: lệnh `migrate` của host (`dotnet TicketSystem.Api.dll migrate`; trên máy chủ là service `migrate` của compose, profile `tools`, `deploy.sh` chạy trước khi bật bản mới). Development và test: cờ `Database:MigrateOnStartup` bật một hosted service áp migration **trước** khi host nhận request. Migration đầu tiên của mỗi schema tạo schema; extension `btree_gist` khai báo trong migration (Testcontainers không chạy init script) |
+| Seed dữ liệu dev | Mỗi module có thể đăng ký một `IModuleSeeder` idempotent; lệnh `seed` của host chạy tất cả, **từ chối** ở Production; mật khẩu seed đọc từ cấu hình (`Seed:Password`, user-secrets), không nằm trong repo | Seed không tự chạy khi khởi động: tài khoản dev không tự xuất hiện ở nơi không mong muốn |
 | SQL tay | Class SQL của module dùng `Connection` / `Transaction` của `IUnitOfWork` qua Dapper | Không tự mở connection (C-04) |
 | Dapper type handler | Một chỗ đăng ký cho `IEntityId` và `DateTimeOffset` | Đăng ký một lần ở khởi động |
 | Outbox | Chỉ khai báo **cấu hình bảng** dùng chung (shape ở `data-model.md`) cho từng schema | Hiện thực writer + dispatcher ở ticket outbox |
@@ -578,7 +579,8 @@ Phần nào cần biết **tên vai trò** thì nằm trong module `IdentityAcce
 | Hằng `Roles` + `IUserRoleProvider` | `IdentityAccess.Contracts` | Tên bốn vai trò (`Customer`, `TheaterManager`, `GateStaff`, `Administrator`) và hợp đồng hỏi vai trò hiện hành theo user id; trả `null` nếu không có user | Hằng số, không magic string (C-14). Tên policy trùng tên vai trò |
 | `ICurrentUser` (hợp đồng) | `Shared.Abstractions/Application/` | `IsAuthenticated`, `UserId`, `GetRoleAsync(ct)` | Vai trò cần I/O nên là `async`; **không có** `IsInRole` đồng bộ |
 | `CurrentUser`, policy vai trò, `RoleAuthorizationHandler` | `IdentityAccess/Auth/` (`internal`) | Id lấy từ claim `sub`; vai trò hỏi `IUserRoleProvider` **một lần mỗi request**; mỗi vai trò một policy | Không đọc claim `role` ở bất kỳ đâu |
-| Bản giữ chỗ `UnavailableUserRoleProvider` | `IdentityAccess/Auth/` | Luôn trả `null` ⇒ mọi policy vai trò trả `403` | **Fail closed** cho tới khi M1-01 hiện thực thật; test host thay bằng bản giả |
+| `DatabaseUserRoleProvider` | `IdentityAccess/Infrastructure/` | Đọc `identity.users.role` theo id mỗi lần gọi; user không tồn tại ⇒ `null` ⇒ `403` | Dùng `NpgsqlDataSource` + Dapper trên **connection riêng, chỉ đọc**: authorization chạy trước khi handler mở unit of work, và interceptor cấm `DbContext` mở connection ngoài unit of work. Cache Redis theo `role_version` đến ở M2-04 |
+| Phát token | `IdentityAccess/Infrastructure/JwtAccessTokenIssuer` | Ký HS256 bằng **chính** `JwtOptions` mà xác thực dùng; claim `sub` (cùng `jti`, `iat`, `nbf`, `exp`); sống 15 phút theo `TimeProvider` | **Không** có claim `role` |
 | Phát token (login, refresh) | Module `IdentityAccess` | | Không thuộc nền móng |
 
 **Vì sao chọn:**
@@ -675,7 +677,7 @@ chỉ phụ thuộc ngoài chậm).
 |---|---|---|
 | Project `tests/TicketSystem.Testing` | Thư viện (không phải project test) dùng chung: `ContainersFixture` (Postgres + Redis qua Testcontainers, dựng một lần cho mỗi collection; project test khai báo collection một dòng vì xUnit v2 chỉ nhận định nghĩa trong assembly có test); reset dữ liệu giữa test bằng Respawn; `ApiFactory` (`WebApplicationFactory`) cấp connection string từ container + `FakeTimeProvider`; helper tạo access token theo vai trò; helper concurrency (chạy N request qua rào đồng bộ, lặp N vòng, gom kết quả); cờ `Concurrency:UnsafeVariant` (xem "Hạ tầng test concurrency" ở [`concurrency.md`](concurrency.md)) | Container dựng một lần, dữ liệu reset mỗi test |
 | Project test mỗi module | `tests/Modules/TicketSystem.<Module>.Tests/`: unit domain + integration của module | Tạo khi module bắt đầu, theo `tests/Modules/README.md`; `tests/Modules/Directory.Build.props` cấp gói test và reference `TicketSystem.Testing`; `src/Modules/Directory.Build.props` cấp `InternalsVisibleTo` cho assembly tên `<AssemblyName>.Tests` |
-| Arch test mở rộng | Kiểm: `Domain/` không phụ thuộc EF Core / ASP.NET Core / Npgsql / Dapper; chỉ `<Module>Module`, controller và các command / query / request / response trong namespace `.Application` là `public` (controller public không thể dùng kiểu `internal` trong chữ ký, lỗi CS0051); value object không có setter; repository chỉ cho `AggregateRoot`; `IDomainEvent` không nằm trong `.Contracts`; `IIntegrationEvent` chỉ nằm trong `.Contracts` và không chứa kiểu của `Domain/` | Nằm cùng `TicketSystem.ArchitectureTests` |
+| Arch test mở rộng | Kiểm: `Domain/` không phụ thuộc EF Core / ASP.NET Core / Npgsql / Dapper; chỉ `<Module>Module`, controller, và kiểu nằm trong namespace `.Application` hoặc `.Api` có tên kết thúc bằng `Command` / `Query` / `Request` / `Response` là `public` (controller public không thể dùng kiểu `internal` trong chữ ký, lỗi CS0051); migration do EF sinh được miễn; value object không có setter; repository chỉ cho `AggregateRoot`; `IDomainEvent` không nằm trong `.Contracts`; `IIntegrationEvent` chỉ nằm trong `.Contracts` và không chứa kiểu của `Domain/` | Nằm cùng `TicketSystem.ArchitectureTests` |
 
 **Vì sao chọn:**
 
@@ -740,6 +742,7 @@ TicketSystem.IdentityAccess/
   Application/
     Abstractions/
       IUserRepository.cs
+    UserResponse.cs           DTO trả ra HTTP (public, xem "Ba loại DTO")
     Register/
       RegisterUserCommand.cs  implements ICommand<UserResponse>
       RegisterUserHandler.cs  implements ICommandHandler<...>
@@ -753,7 +756,6 @@ TicketSystem.IdentityAccess/
   Api/
     AuthController.cs                     kế thừa ApiControllerBase
     Requests/RegisterRequest.cs           DataAnnotations (B5)
-    Responses/UserResponse.cs
   IdentityAccessModule.cs                 AddIdentityAccessModule(...) — quét handler, repo, DbContext, options
 tests/Modules/TicketSystem.IdentityAccess.Tests/    unit domain + integration của module
 ```
@@ -766,7 +768,7 @@ tests/Modules/TicketSystem.IdentityAccess.Tests/    unit domain + integration c�
 
 | DTO | Ở đâu | Ai thấy |
 |---|---|---|
-| Request / Response của HTTP | `Api/Requests`, `Api/Responses` | client — đổi = đổi `api-contract.md` |
+| Request / Response của HTTP | Request ở `Api/Requests`; Response ở `Application/` (handler trả thẳng kiểu này, và nó phải `public` vì controller `public` dùng nó trong chữ ký; Application không được phụ thuộc Api) | client — đổi = đổi `api-contract.md` |
 | DTO của `.Contracts` (kể cả event cho module khác) | `TicketSystem.<Module>.Contracts` | module khác — đổi = đổi hợp đồng giữa module |
 | Entity / value object | `Domain/` | chỉ module đó — đổi tự do |
 

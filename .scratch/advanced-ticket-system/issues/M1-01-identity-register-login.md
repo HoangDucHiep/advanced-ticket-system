@@ -1,7 +1,7 @@
 # M1-01: Identity — đăng ký, đăng nhập (phát JWT), `/me`, contract vai trò, seed
 
 Mode: you-implement-i-review
-Status: ready
+Status: done
 Blocked by: M0-09
 Traces to: FR-33, FR-10
 Concurrency: —
@@ -27,7 +27,7 @@ contract vai trò mà M0-06 đang dùng bản giả.
 - Schema `identity`: `users`, `role_changes` (tạo bảng + `REVOKE UPDATE, DELETE` cho `role_changes`); migration `AddUsers`.
 - Domain: aggregate `User` (`sealed`, factory trả `Result<T>`), value object `Email` (chữ thường, kiểm định dạng),
   `Role`, `UserErrors`; `IUserRepository` dịch `23505` của **đúng một** constraint email thành `EMAIL_TAKEN`.
-- Seed tài khoản mỗi vai trò (để các ticket sau và E2E dùng): người học chọn cơ chế seed và ghi cách chạy.
+- Seed tài khoản mỗi vai trò (để các ticket sau và E2E dùng): lệnh `seed` của host (B14), bốn tài khoản `customer@`, `manager@`, `gate@`, `admin@ticket.local`, mật khẩu từ `Seed:Password`; chạy bằng `scripts/dev-seed`.
 
 **Ngoài:**
 - Refresh token, `/auth/refresh`, `/auth/logout`, bảng `refresh_tokens` (M2-03) — nên `login` ở ticket này chưa
@@ -50,7 +50,7 @@ contract vai trò mà M0-06 đang dùng bản giả.
 - [`coding-conventions.md`](../../../docs/design/coding-conventions.md) — C-10…C-14, C-22…C-25.
 
 ## Test
-Gợi ý — người học viết. Integration qua HTTP + Postgres thật (C-29); domain test ở `TicketSystem.IdentityAccess.Tests`.
+AI viết theo yêu cầu người học (37 test ở `tests/Modules/TicketSystem.IdentityAccess.Tests`). Integration qua HTTP + Postgres thật (C-29); domain test (`Email`, `User`) và test hasher không cần container. Ngoài bảng dưới còn: `Register_invalid_email_returns_400`, `Register_missing_fields_returns_400`, `Me_without_token_returns_401`, `Role_provider_returns_null_for_unknown_user`, `Seed_creates_one_user_per_role_and_is_idempotent`, `Seed_without_a_valid_password_fails_and_creates_nothing`, `Migration_creates_identity_schema_from_empty_database`.
 
 | Test | Khẳng định | Đỏ nếu… |
 |---|---|---|
@@ -69,6 +69,6 @@ Gợi ý — người học viết. Integration qua HTTP + Postgres thật (C-29
 3. `Email` là value object: ai chịu trách nhiệm chuẩn hoá chữ thường, và `CHECK (email = lower(email))` ở DB bảo vệ cái gì?
 
 ## Done khi
-- [ ] Test trên xanh; migration `AddUsers` chạy được từ DB trống
-- [ ] Cây thư mục khớp mẫu của B (Domain / Application / Infrastructure / Api); chỉ `IdentityAccessModule` + controller là `public`
-- [ ] Seed đủ bốn vai trò, có hướng dẫn chạy; không secret/mật khẩu thật trong diff
+- [x] Test trên xanh; migration `AddUsers` chạy được từ DB trống
+- [x] Cây thư mục khớp mẫu của B (Domain / Application / Infrastructure / Api); chỉ `IdentityAccessModule` + controller là `public`
+- [x] Seed đủ bốn vai trò, có hướng dẫn chạy; không secret/mật khẩu thật trong diff
