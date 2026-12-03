@@ -1,7 +1,7 @@
 # M1-04: Giữ n ghế all-or-nothing
 
 Mode: pair-tdd
-Status: ready
+Status: done
 Blocked by: M1-03
 Traces to: FR-01, FR-02, FR-10, FR-14, FR-15, FR-41
 Concurrency: #1 #2
@@ -30,7 +30,7 @@ người cùng có một ghế — chứng minh bằng test chồng lấn thật
 
 **Ngoài:**
 - Khử trùng theo `Idempotency-Key`, bảng `idempotency_records`, savepoint, `422 IDEMPOTENCY_KEY_REUSED` (M2-02, ADR-0011).
-- Quota 10 ghế/người/suất + advisory lock (`CUSTOMER_SEAT_LIMIT`), test deadlock #3 ngược thứ tự, lấy ghế `Held` quá hạn khi giữ (M2-01).
+- Quota 10 ghế/người/suất + advisory lock (`CUSTOMER_SEAT_LIMIT`), test deadlock #3 ngược thứ tự (M2-01). Lấy ghế `Held` quá hạn khi giữ **thuộc** ticket này, vì nó nằm sẵn trong điều kiện `UPDATE` của `concurrency.md` #1 (ADR-0015); M2-01 chỉ thêm test đua với worker hết hạn.
 - Hủy đơn (M2-06); `SHOWTIME_CANCELLED` (suất chưa thể bị hủy trước M2-08).
 - Rate limit `hold`, admission control (M3-02, M3-04); `ExpiryReminderDue` + outbox (M2-05); phát `SeatStatesChanged` cho cache (M3-03).
 
@@ -63,6 +63,6 @@ AI viết các test này trước. Hạ tầng: Postgres thật, `Barrier(N)` đ
 4. Giữ 3/4 ghế bị coi là lỗi `409`, không phải thành công một phần — client cần gì từ `unavailableSeatIds`?
 
 ## Done khi
-- [ ] Các test trên xanh; hai phép thử âm tính (`ReadThenWrite`, `PerSeatTransaction`) đã chạy và cho **đỏ** (ghi trong PR)
-- [ ] Mọi câu SQL tay có comment vì sao ORM không biểu đạt được + tham chiếu `concurrency.md #1`/`#2` (C-20)
-- [ ] `Booking` không đọc/ghi bảng của `inventory` hay `scheduling` trực tiếp
+- [x] Các test trên xanh; hai phép thử âm tính (`ReadThenWrite`, `PerSeatTransaction`) đã chạy và cho **đỏ** (ghi trong PR)
+- [x] Mọi câu SQL tay có comment vì sao ORM không biểu đạt được + tham chiếu `concurrency.md #1`/`#2` (C-20)
+- [x] `Booking` không đọc/ghi bảng của `inventory` hay `scheduling` trực tiếp

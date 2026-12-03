@@ -339,7 +339,7 @@ hai bộ ghế (`FR-37`). **Rate limit**: `hold`. **Admission control**: có (#1
 
 | Trường | Kiểu | Ràng buộc |
 |---|---|---|
-| `seatIds` | uuid[] | 1–6 phần tử, không trùng; tổng theo quy tắc đếm ≤ 6 |
+| `seatIds` | uuid[] | Ít nhất 1, không trùng, tối đa 100 phần tử (sai ⇒ `400 VALIDATION_FAILED`). Tổng theo quy tắc đếm ≤ 6 là luật nghiệp vụ, kiểm ở server: 7 ghế ⇒ `422 BOOKING_TOO_LARGE`, không phải `400` |
 
 **Chỉ nhận id ghế.** Loại ghế và giá lấy từ server (`Booking` `INV-02`).
 
@@ -359,7 +359,7 @@ hai bộ ghế (`FR-37`). **Rate limit**: `hold`. **Admission control**: có (#1
 
 | Status | `code` | Thêm | `action` |
 |---|---|---|---|
-| `400` | `IDEMPOTENCY_KEY_REQUIRED` | | Gửi kèm header |
+| `400` | `IDEMPOTENCY_KEY_REQUIRED` | | Thiếu header, hoặc giá trị không đúng định dạng (1–64 ký tự `[A-Za-z0-9_-]`): gửi kèm key hợp lệ |
 | `404` | `SHOWTIME_NOT_FOUND` | | Suất không tồn tại / chưa mở bán (`FR-34`) |
 | `409` | `SEATS_UNAVAILABLE` | `unavailableSeatIds` | Chọn ghế khác |
 | `409` | `SHOWTIME_STARTED` | | Chọn suất khác (`FR-41`) |
@@ -367,7 +367,7 @@ hai bộ ghế (`FR-37`). **Rate limit**: `hold`. **Admission control**: có (#1
 | `409` | `IDEMPOTENCY_IN_PROGRESS` | `Retry-After` | Chờ rồi gửi lại cùng key |
 | `422` | `BOOKING_TOO_LARGE` | `maxSeats: 6`, `requestedWeight` | Bớt ghế; ghế đôi tính 2 |
 | `422` | `CUSTOMER_SEAT_LIMIT` | `limit: 10`, `currentWeight` | Bạn đã có `currentWeight` ghế cho suất này |
-| `422` | `INVALID_SEATS` | `seatIds` | Ghế không thuộc suất / bị chặn — làm mới sơ đồ |
+| `422` | `INVALID_SEATS` | `seatIds` | Id không phải ghế của suất — làm mới sơ đồ. Ghế bị chặn là ghế của suất nhưng không bán: nó vào `unavailableSeatIds` của `409 SEATS_UNAVAILABLE` (state-machines, bảng `Hold seats`) |
 | `422` | `IDEMPOTENCY_KEY_REUSED` | | Sinh key mới |
 | `429` | `RATE_LIMITED` | `Retry-After` | |
 | `503` | `OVERLOADED` | `Retry-After` | Gửi lại cùng key |
