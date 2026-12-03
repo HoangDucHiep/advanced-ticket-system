@@ -53,7 +53,7 @@ Bốn trạng thái loại trừ nhau và đầy đủ.
 | `Held` | Thanh toán thành công (đơn còn hạn) | `Sold` | Xoá thông tin giữ. Atomic với: đơn → `Paid`, intent → `Captured`, **cấp vé** (mỗi ghế một vé). |
 | `Held` | Đơn hết hạn | `Available` | Xoá thông tin giữ. Chỉ trả ghế có `hold_id` = id đơn đó. Atomic với đơn → `Expired`. |
 | `Held` | Đơn bị huỷ (người xem huỷ, hoặc do hủy suất chiếu) | `Available` | Như trên. Atomic với đơn → `Cancelled`. |
-| `Available` | Quản lý rạp (chủ suất) chặn ghế | `Blocked` | Không. `Blocked` chỉ sống ở `Inventory`. |
+| `Available`, hoặc `Held` đã quá `held_until` | Quản lý rạp (chủ suất) chặn ghế | `Blocked` | Xoá thông tin giữ nếu có. `Blocked` chỉ sống ở `Inventory`. Đơn cũ không thể `Paid` sau `expires_at` nên lấy ghế quá hạn là an toàn (như ADR-0015). |
 | `Blocked` | Quản lý rạp (chủ suất) gỡ chặn | `Available` | Không. |
 
 **Không có transition nào khác.** Đặc biệt **không có** `Sold → Available`: khi suất chiếu bị hủy, ghế
@@ -64,7 +64,8 @@ của check-in (máy `Ticket`), không bằng đổi trạng thái ghế.
 
 | Từ | Sự kiện | Kết quả mong đợi |
 |---|---|---|
-| `Held` (còn hạn) hoặc `Sold` | Chặn ghế | **Từ chối**, kèm lý do: ghế đang được giữ hoặc đã bán. |
+| `Held` (còn hạn), `Sold` hoặc `Blocked` | Chặn ghế | **Từ chối**, kèm lý do: ghế đang được giữ, đã bán hoặc đã bị chặn. |
+| Không phải `Blocked` | Gỡ chặn | **Từ chối**: ghế không bị chặn. |
 | `Sold` | Bất kỳ sự kiện trả ghế nào | **Từ chối** — ghế đã bán không trở lại `Available`. |
 | `Held` (còn hạn), `Sold` hoặc `Blocked` | `Hold seats` | **Từ chối**, nói rõ **ghế nào** không giữ được (`FR-01`, `FR-15`). Một ghế không đạt ⇒ **toàn bộ** thất bại (`FR-02`). |
 | `Held` bởi lần giữ **khác** | Trả ghế theo `hold_id` cũ | **Không làm gì** — ghế đã sang tay người khác. |
@@ -76,7 +77,7 @@ của check-in (máy `Ticket`), không bằng đổi trạng thái ghế.
 |---|---|---|
 | `Held → Sold` | **Có** | Lệnh lặp là no-op: chỉ ghế đang `Held` đúng `hold_id` mới đổi. |
 | `Held → Available` | **Có** | Lặp (tác vụ hết hạn chạy lại, huỷ gọi lại) vẫn an toàn và **không** trả nhầm ghế đã sang tay. |
-| `Available ↔ Blocked` | **Có** | Chỉ đổi khi đang ở trạng thái nguồn. |
+| `Available ↔ Blocked` | **An toàn khi lặp** | Chỉ đổi khi đang ở trạng thái nguồn; lệnh lặp bị từ chối (`409`) và không đổi gì, không tăng `version`. |
 | `Hold seats` | **Có** ở tầng yêu cầu | Nhờ `INV-08` của `Booking`. Ở tầng ghế, thất bại là do ghế không còn giữ được, không phải do lặp. |
 
 Cơ chế ghi lệnh và chống deadlock: [`concurrency.md`](../design/concurrency.md) #1–#3.

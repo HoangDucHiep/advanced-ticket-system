@@ -11,6 +11,12 @@ public static class Roles
     public const string GateStaff = "GateStaff";
     public const string Administrator = "Administrator";
 
+    /// <summary>
+    /// Policy that accepts a theater manager or an administrator: the endpoints of "the owner of the showtime, or an
+    /// administrator" (api-contract). It is a policy name only, not a role, so it is not in <see cref="All"/>.
+    /// </summary>
+    public const string TheaterManagerOrAdministrator = "TheaterManagerOrAdministrator";
+
     /// <summary>Gets every role; one policy is registered for each.</summary>
     public static IReadOnlyList<string> All { get; } = [Customer, TheaterManager, GateStaff, Administrator];
 }

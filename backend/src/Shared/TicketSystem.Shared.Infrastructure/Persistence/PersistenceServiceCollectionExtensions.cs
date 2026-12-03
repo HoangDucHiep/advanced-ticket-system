@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using TicketSystem.Shared.Abstractions.Persistence;
+using TicketSystem.Shared.Infrastructure.Persistence.Dapper;
 
 namespace TicketSystem.Shared.Infrastructure.Persistence;
 
@@ -12,6 +13,8 @@ public static class PersistenceServiceCollectionExtensions
 {
     public static IServiceCollection AddUnitOfWork(this IServiceCollection services, string connectionString)
     {
+        // Dapper reads timestamptz as DateTimeOffset only through this handler; once per process, idempotent.
+        DapperTypeHandlers.Register();
         services.AddNpgsqlDataSource(connectionString);
         services.AddScoped<NpgsqlUnitOfWork>();
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<NpgsqlUnitOfWork>());

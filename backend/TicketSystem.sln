@@ -69,6 +69,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TicketSystem.IdentityAccess
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TicketSystem.Scheduling.Tests", "tests\Modules\TicketSystem.Scheduling.Tests\TicketSystem.Scheduling.Tests.csproj", "{13459210-E39E-4BF8-875C-2A4617250DD0}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TicketSystem.Inventory.Tests", "tests\Modules\TicketSystem.Inventory.Tests\TicketSystem.Inventory.Tests.csproj", "{DB91E67B-760B-4513-BFEB-5811A4CB4C89}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -331,6 +333,18 @@ Global
 		{13459210-E39E-4BF8-875C-2A4617250DD0}.Release|x64.Build.0 = Release|Any CPU
 		{13459210-E39E-4BF8-875C-2A4617250DD0}.Release|x86.ActiveCfg = Release|Any CPU
 		{13459210-E39E-4BF8-875C-2A4617250DD0}.Release|x86.Build.0 = Release|Any CPU
+		{DB91E67B-760B-4513-BFEB-5811A4CB4C89}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DB91E67B-760B-4513-BFEB-5811A4CB4C89}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DB91E67B-760B-4513-BFEB-5811A4CB4C89}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{DB91E67B-760B-4513-BFEB-5811A4CB4C89}.Debug|x64.Build.0 = Debug|Any CPU
+		{DB91E67B-760B-4513-BFEB-5811A4CB4C89}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{DB91E67B-760B-4513-BFEB-5811A4CB4C89}.Debug|x86.Build.0 = Debug|Any CPU
+		{DB91E67B-760B-4513-BFEB-5811A4CB4C89}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DB91E67B-760B-4513-BFEB-5811A4CB4C89}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DB91E67B-760B-4513-BFEB-5811A4CB4C89}.Release|x64.ActiveCfg = Release|Any CPU
+		{DB91E67B-760B-4513-BFEB-5811A4CB4C89}.Release|x64.Build.0 = Release|Any CPU
+		{DB91E67B-760B-4513-BFEB-5811A4CB4C89}.Release|x86.ActiveCfg = Release|Any CPU
+		{DB91E67B-760B-4513-BFEB-5811A4CB4C89}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -367,5 +381,6 @@ Global
 		{D7DC9B74-6BC4-2470-2038-1E57C2DCB73B} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{250AE4D9-EAB4-4588-B497-244A2BBC7B48} = {D7DC9B74-6BC4-2470-2038-1E57C2DCB73B}
 		{13459210-E39E-4BF8-875C-2A4617250DD0} = {D7DC9B74-6BC4-2470-2038-1E57C2DCB73B}
+		{DB91E67B-760B-4513-BFEB-5811A4CB4C89} = {D7DC9B74-6BC4-2470-2038-1E57C2DCB73B}
 	EndGlobalSection
 EndGlobal

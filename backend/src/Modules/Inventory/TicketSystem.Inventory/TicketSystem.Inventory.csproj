@@ -8,6 +8,8 @@
       Include="..\..\Scheduling\TicketSystem.Scheduling.Contracts\TicketSystem.Scheduling.Contracts.csproj" />
     <ProjectReference Include="..\TicketSystem.Inventory.Contracts\TicketSystem.Inventory.Contracts.csproj" />
     <ProjectReference
+      Include="..\..\IdentityAccess\TicketSystem.IdentityAccess.Contracts\TicketSystem.IdentityAccess.Contracts.csproj" />
+    <ProjectReference
       Include="..\..\..\Shared\TicketSystem.Shared.Abstractions\TicketSystem.Shared.Abstractions.csproj" />
     <ProjectReference
       Include="..\..\..\Shared\TicketSystem.Shared.Infrastructure\TicketSystem.Shared.Infrastructure.csproj" />

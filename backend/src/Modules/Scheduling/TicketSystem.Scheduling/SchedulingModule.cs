@@ -4,7 +4,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using TicketSystem.Scheduling.Application.Abstractions;
+using TicketSystem.Scheduling.Contracts;
 using TicketSystem.Scheduling.Infrastructure;
+using TicketSystem.Scheduling.Infrastructure.Lookups;
 using TicketSystem.Scheduling.Infrastructure.Repositories;
 using TicketSystem.Shared.Infrastructure.Application;
 using TicketSystem.Shared.Infrastructure.Persistence;
@@ -26,6 +28,8 @@ public static class SchedulingModule
         services.AddScoped<IMovieRepository, MovieRepository>();
         services.AddScoped<IRoomRepository, RoomRepository>();
         services.AddScoped<IShowtimeRepository, ShowtimeRepository>();
+
+        services.AddScoped<IShowtimeLookup, ShowtimeLookup>();
 
         services.AddSingleton<IModuleSeeder, SchedulingSeeder>();
 

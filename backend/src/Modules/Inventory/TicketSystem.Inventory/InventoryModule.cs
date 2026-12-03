@@ -21,6 +21,7 @@ public static class InventoryModule
         services.AddApplicationHandlers(typeof(InventoryModule).Assembly);
 
         services.AddScoped<IShowtimeSeatSql, ShowtimeSeatSql>();
+        services.AddScoped<ISeatBlockSql, SeatBlockSql>();
 
         return services;
     }
