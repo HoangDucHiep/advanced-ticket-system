@@ -1,4 +1,4 @@
-using TicketSystem.IdentityAccess.Infrastructure;
+using TicketSystem.IdentityAccess.Infrastructure.Security;
 
 namespace TicketSystem.IdentityAccess.Tests.Infrastructure;
 

@@ -29,4 +29,7 @@ public static class ProductionAssemblies
     /// <summary>Every type of an assembly, without compiler-generated closures and state machines.</summary>
     public static IEnumerable<Type> TypesOf(Assembly assembly) =>
         assembly.GetTypes().Where(t => !t.IsDefined(typeof(CompilerGeneratedAttribute), false));
+
+    /// <summary>Every type of an assembly including compiler-generated ones (async state machines hold the body of async methods).</summary>
+    public static IEnumerable<Type> AllTypesOf(Assembly assembly) => assembly.GetTypes();
 }

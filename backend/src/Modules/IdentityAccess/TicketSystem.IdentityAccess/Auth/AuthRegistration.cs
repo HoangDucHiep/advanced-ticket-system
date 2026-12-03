@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 
 using TicketSystem.IdentityAccess.Contracts;
-using TicketSystem.IdentityAccess.Infrastructure;
+using TicketSystem.IdentityAccess.Infrastructure.Lookups;
 using TicketSystem.Shared.Abstractions.Application;
 
 namespace TicketSystem.IdentityAccess.Auth;

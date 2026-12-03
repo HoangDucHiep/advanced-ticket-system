@@ -30,7 +30,8 @@ Ba câu này quyết định hình dạng của mọi use case trong 6 module.
   của Unit of Work rollback. Không có filter / middleware tự mở-commit.
 - **Repository**: một interface cho mỗi aggregate root (phía ghi EF Core), method mang tên nghiệp vụ,
   không trả `IQueryable`, sở hữu `SaveChangesAsync` (để dịch `23505`). Truy vấn đọc chiếu thẳng ra DTO
-  (`AsNoTracking` / Dapper). Hot path dùng class SQL tay đặt tên theo việc (D7).
+  bằng Dapper. Hot path dùng port SQL tay đặt tên theo việc (D7). Tầng nào được dùng tầng nào:
+  `building-blocks.md` B8.
 
 ## Considered Options
 

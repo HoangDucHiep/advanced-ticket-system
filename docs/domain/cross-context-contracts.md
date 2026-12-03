@@ -337,6 +337,8 @@ phim (tên), chủ sở hữu (để kiểm tra quyền tạo `Gate assignment`)
 - Được **nhớ tạm** vai trò, với điều kiện bản nhớ bị **vô hiệu ngay** khi vai trò đổi (theo số phiên
   bản vai trò). Cơ chế: [`../design/api-contract.md`](../design/api-contract.md).
 - Danh sách vai trò cố định: `Customer`, `Theater manager`, `Gate staff`, `Administrator`.
+- Tra **id người dùng theo email** (`IUserLookup`), chỉ đọc. Hiện chỉ lệnh seed dữ liệu dev dùng, để gắn phòng demo cho
+  tài khoản quản lý rạp đã seed; module khác không đọc schema `identity` (D5).
 
 ACL: **không cần**.
 

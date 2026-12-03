@@ -232,12 +232,13 @@ bị cắt #5).
 |---|---|
 | `404` | `ROOM_NOT_FOUND` (kể cả phòng của người khác), `MOVIE_NOT_FOUND` |
 | `409` | `SHOWTIME_OVERLAP` — vi phạm exclusion constraint (gồm đệm 15 phút) |
-| `422` | `MISSING_PRICE`, `NEGATIVE_PRICE`, `STARTS_IN_PAST` |
+| `422` | `MISSING_PRICE`, `NEGATIVE_PRICE`, `DUPLICATE_PRICE` (một loại ghế có hai giá), `STARTS_IN_PAST`, `ENDS_BEFORE_START` |
 
 ### `PUT /api/manager/showtimes/{showtimeId}` · `DELETE /api/manager/showtimes/{showtimeId}`
 
-Chỉ khi `NotOnSale` (`state-machines.md`). Sửa giờ / giá; xoá cả ghế đã sinh. `409 SHOWTIME_NOT_EDITABLE`
-khi đã mở bán / đã hủy. `404` khi không phải chủ (`FR-32`).
+Chỉ khi `NotOnSale` (`state-machines.md`). `PUT` thay toàn bộ giờ bắt đầu, giờ kết thúc (tuỳ chọn) và danh sách giá,
+giữ nguyên phòng và phim; `DELETE` xoá cả ghế đã sinh, trả `204`. `409 SHOWTIME_NOT_EDITABLE`
+khi đã mở bán / đã hủy. `404 SHOWTIME_NOT_FOUND` khi không tồn tại hoặc không phải chủ (`FR-32`).
 
 ### `POST /api/manager/showtimes/{showtimeId}/open-sale` — `FR-22`
 

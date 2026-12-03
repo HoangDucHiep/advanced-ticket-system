@@ -4,6 +4,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference
+      Include="..\..\Scheduling\TicketSystem.Scheduling.Contracts\TicketSystem.Scheduling.Contracts.csproj" />
     <ProjectReference Include="..\TicketSystem.Inventory.Contracts\TicketSystem.Inventory.Contracts.csproj" />
     <ProjectReference
       Include="..\..\..\Shared\TicketSystem.Shared.Abstractions\TicketSystem.Shared.Abstractions.csproj" />

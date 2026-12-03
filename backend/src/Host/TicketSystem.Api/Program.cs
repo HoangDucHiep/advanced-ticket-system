@@ -24,19 +24,23 @@ builder.Services.AddApiLogging(builder.Configuration);
 
 builder.Services.AddUnitOfWork(postgres);
 
+// IdentityAccess first: the seed command runs the module seeders in registration order, and the demo data of
+// Scheduling belongs to an account that Identity seeds.
 builder.Services
+    .AddIdentityAccessModule(builder.Configuration)
     .AddSchedulingModule(builder.Configuration)
     .AddInventoryModule(builder.Configuration)
     .AddBookingModule(builder.Configuration)
     .AddPaymentModule(builder.Configuration)
-    .AddTicketingModule(builder.Configuration)
-    .AddIdentityAccessModule(builder.Configuration);
+    .AddTicketingModule(builder.Configuration);
 
 builder.Services.AddControllers().AddApiJson();
 
 builder.Services.AddJwtAuthentication();
+
 if (builder.Configuration.GetValue<bool>(ModuleMigrations.MigrateOnStartupKey))
 {
+    // Development and tests only (B14): everywhere else migrations run with the "migrate" command.
     builder.Services.AddMigrateOnStartup();
 }
 
@@ -57,11 +61,11 @@ builder.Services.AddHealthChecks()
     .AddRedis(redis, tags: [ObservabilityExtensions.ReadyTag], timeout: TimeSpan.FromSeconds(3));
 
 var app = builder.Build();
+
 if (await HostCommands.TryRunAsync(app, args) is { } exitCode)
 {
     return exitCode;
 }
-
 
 app.UseForwardedHeaders();
 app.UseApiObservability();
@@ -75,7 +79,6 @@ app.MapApiDocs();
 app.MapHealthEndpoints();
 
 app.Run();
-
 return 0;
 
 public partial class Program;

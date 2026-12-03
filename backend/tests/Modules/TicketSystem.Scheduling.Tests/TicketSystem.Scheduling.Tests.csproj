@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Modules\Scheduling\TicketSystem.Scheduling\TicketSystem.Scheduling.csproj" />
+    <ProjectReference Include="..\..\..\src\Modules\Scheduling\TicketSystem.Scheduling.Contracts\TicketSystem.Scheduling.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\src\Modules\IdentityAccess\TicketSystem.IdentityAccess.Contracts\TicketSystem.IdentityAccess.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

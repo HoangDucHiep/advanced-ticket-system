@@ -3,10 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 using TicketSystem.IdentityAccess.Api.Requests;
-using TicketSystem.IdentityAccess.Application;
-using TicketSystem.IdentityAccess.Application.GetCurrentUser;
-using TicketSystem.IdentityAccess.Application.Login;
-using TicketSystem.IdentityAccess.Application.Register;
+using TicketSystem.IdentityAccess.Application.Users;
 using TicketSystem.Shared.Abstractions.Application;
 using TicketSystem.Shared.Infrastructure.Web;
 

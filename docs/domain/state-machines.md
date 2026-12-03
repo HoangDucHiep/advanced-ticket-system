@@ -327,7 +327,7 @@ Context: `Scheduling`. Aggregate: `Showtime`.
 | Transition | Idempotent? | Ý nghĩa |
 |---|---|---|
 | Tạo suất | Ở tầng yêu cầu | Ghế sinh atomic với suất; không thể có ghế trùng. |
-| Mở bán | **Có** | Chỉ đổi khi đang `NotOnSale`. |
+| Mở bán | **Không** ở tầng API | Chỉ đổi khi đang `NotOnSale`; gọi lại trả `409 SHOWTIME_NOT_EDITABLE` và trạng thái không đổi, nên gọi lại vẫn an toàn (`api-contract.md`). |
 | Hủy suất | **Có** | Chỉ đổi khi đang `OnSale`; hoàn tiền đúng một lần mỗi đơn (`INV-02` của `Payment`). |
 
 ### Điều kiện tiên quyết
