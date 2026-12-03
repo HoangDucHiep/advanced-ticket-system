@@ -644,7 +644,7 @@ Phần nào cần biết **tên vai trò** thì nằm trong module `IdentityAcce
 
 ---|---|---|
 | JWT bearer | Xác thực token: issuer, audience, khoá ký lấy từ Options (B11) | Cấu hình sai ⇒ không khởi động |
-| Policy vai trò | Tên theo `GLOSSARY.md`: `Customer`, `TheaterManager`, `GateStaff`, `Administrator` | Hằng số, không magic string (C-14) |
+| Policy vai trò | Tên theo `GLOSSARY.md`: `Customer`, `TheaterManager`, `GateStaff`, `Administrator`; thêm policy ghép `TheaterManagerOrAdministrator` (chủ suất hoặc quản trị — không phải vai trò, không nằm trong `Roles.All`) | Hằng số, không magic string (C-14) |
 | `ICurrentUser` | Id người gọi + vai trò hiện hành, hiện thực từ `HttpContext` | Vai trò lấy theo [`data-model.md`](data-model.md) "Cache vai trò", **không** từ claim trong token |
 | Contract vai trò | Interface trong `IdentityAccess.Contracts` để host / `ICurrentUser` hỏi vai trò hiện hành | Module Identity hiện thực ở ticket identity; trước đó test dùng bản giả trong test host |
 | Phát token (login, refresh) | Module `IdentityAccess` | Không thuộc nền móng |

@@ -25,6 +25,10 @@ internal static class AuthRegistration
                 .AddRequirements(new RoleRequirement(role)));
         }
 
+        authorization.AddPolicy(Roles.TheaterManagerOrAdministrator, policy => policy
+            .RequireAuthenticatedUser()
+            .AddRequirements(new RoleRequirement(Roles.TheaterManager, Roles.Administrator)));
+
         return services;
     }
 }

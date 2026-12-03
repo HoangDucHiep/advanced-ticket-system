@@ -406,8 +406,9 @@ reference `IdentityAccess.Contracts` (R8), nhưng không vẽ để sơ đồ đ
   reference `Ticketing`.
 - **R2 (bốn con số)** được phục vụ bởi **endpoint của `Inventory`**, không phải `Scheduling` đọc
   `Inventory`. Nếu `Scheduling` reference `Inventory.Contracts` thì sẽ thành vòng với R1.
-- **Sơ đồ ghế của suất (`FR-13`)** cũng là endpoint của **`Inventory`**: nó lấy bố cục phòng (hàng,
-  số) và giá theo loại ghế từ `Scheduling.Contracts`, ghép với trạng thái ghế của chính nó, rồi cache
+- **Sơ đồ ghế của suất (`FR-13`)** cũng là endpoint của **`Inventory`**: bố cục (hàng, số, loại ghế) đã
+  được chép vào `showtime_seats` lúc sinh ghế (R1, `data-model.md`), nên nó chỉ hỏi `Scheduling.Contracts`
+  (`IShowtimeLookup`: trạng thái, giờ bắt đầu, chủ suất, giá theo loại ghế), ghép với trạng thái ghế của chính nó, rồi cache
   (bài toán #9, #10). Chỉ `Inventory` ghép được mà không tạo vòng, vì nó là bên duy nhất được
   phép biết cả hai phía.
 

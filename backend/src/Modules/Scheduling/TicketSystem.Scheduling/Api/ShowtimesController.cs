@@ -6,6 +6,7 @@ using TicketSystem.IdentityAccess.Contracts;
 using TicketSystem.Scheduling.Api.Requests;
 using TicketSystem.Scheduling.Application.Showtimes;
 using TicketSystem.Shared.Abstractions.Application;
+using TicketSystem.Shared.Abstractions.Results;
 using TicketSystem.Shared.Infrastructure.Web;
 
 namespace TicketSystem.Scheduling.Api;
@@ -21,10 +22,23 @@ public sealed class ShowtimesController(
     ICommandHandler<UpdateShowtimeCommand, ShowtimeResponse> updateShowtime,
     ICommandHandler<DeleteShowtimeCommand, Guid> deleteShowtime,
     ICommandHandler<OpenSaleCommand, ShowtimeStatusResponse> openSale,
+    IQueryHandler<ListManagerShowtimesQuery, PagedResponse<ManagerShowtimeResponse>> listShowtimes,
     ICurrentUser currentUser) : ApiControllerBase
 {
     private Guid CallerId =>
         currentUser.UserId ?? throw new InvalidOperationException("The role policy guarantees an authenticated caller.");
+
+    /// <summary>Lists the showtimes of the caller, filtered by start time and status, paged: 200.</summary>
+    [HttpGet]
+    [ProducesResponseType<PagedResponse<ManagerShowtimeResponse>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> List([FromQuery] ListManagerShowtimesRequest request, CancellationToken ct)
+    {
+        var result = await listShowtimes.HandleAsync(
+            new ListManagerShowtimesQuery(
+                CallerId, request.From, request.To, request.Status, request.Page, request.PageSize),
+            ct);
+        return FromResult(result, showtimes => Ok(showtimes));
+    }
 
     /// <summary>Creates a showtime that is not on sale and generates its seats: 201, or 404 / 409 / 422 (api-contract).</summary>
     [HttpPost]

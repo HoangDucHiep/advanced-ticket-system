@@ -355,7 +355,10 @@ bên gọi.
 
 - `Booking` đọc: trạng thái suất, giờ bắt đầu (`BR-13`, `BR-31`), `Ticket price` theo `Seat type`
   của suất (để chốt vào `Booking line`).
-- `Inventory` đọc: chủ sở hữu suất (để kiểm tra quyền chặn ghế).
+- `Inventory` đọc: chủ sở hữu suất (để kiểm tra quyền chặn ghế), trạng thái và giờ bắt đầu (để chỉ phục vụ sơ đồ
+  ghế của suất `OnSale` chưa bắt đầu — `FR-34`), và `Ticket price` theo `Seat type` (để ghép vào sơ đồ ghế). Một
+  interface đọc duy nhất (`IShowtimeLookup`) trả cả bốn; hiện thực của `Scheduling` đọc trên connection của bên gọi, nên
+  `Inventory` không đọc schema `scheduling` (D5).
 
 ### Điều khoản
 

@@ -171,13 +171,17 @@ Body `{ refreshToken }`. `200` — cặp token mới (rotation, bài toán #6).
 
 ### `GET /api/movies` — `FR-11`
 
-**Auth**: không. Phim có **ít nhất một suất `OnSale` chưa bắt đầu** (`BR-29`). Phân trang.
-`200` — `{ items: [{ id, title, durationMinutes, nextShowtimeAt }], … }`. Cache Redis 30s.
+**Auth**: không. Phim có **ít nhất một suất `OnSale` chưa bắt đầu** (`BR-29`), sắp theo `nextShowtimeAt` tăng dần
+(giờ bắt đầu sớm nhất trong các suất đó). Phân trang: `?page=` (từ 1, mặc định 1) và `?pageSize=` (1–50, mặc định
+20); ngoài khoảng ⇒ `400 VALIDATION_FAILED`.
+`200` — `{ items: [{ id, title, durationMinutes, nextShowtimeAt }], page, pageSize, totalCount }`; trang vượt quá
+cuối trả `items` rỗng, `totalCount` vẫn đúng. Cache Redis 30s (từ M3-03; trước đó đọc thẳng DB).
 
 ### `GET /api/movies/{movieId}/showtimes` — `FR-12`, `FR-34`
 
-**Auth**: không. Chỉ suất `OnSale` chưa bắt đầu, sắp theo giờ.
-`200` — `{ movie: {…}, showtimes: [{ id, startsAt, endsAt, roomName, prices: [{ seatType, amount }] }] }`.
+**Auth**: không. Chỉ suất `OnSale` chưa bắt đầu, sắp theo giờ. Phim tồn tại nhưng chưa có suất nào ⇒ `200` với
+`showtimes` rỗng (khác với phim không tồn tại).
+`200` — `{ movie: { id, title, description, durationMinutes }, showtimes: [{ id, startsAt, endsAt, roomName, prices: [{ seatType, amount }] }] }`.
 
 | Status | `code` |
 |---|---|
@@ -253,7 +257,11 @@ tầng lệnh — `state-machines.md`). `409 SHOWTIME_NOT_ON_SALE` khi `NotOnSal
 
 ### `GET /api/manager/showtimes`
 
-Suất của người gọi, lọc `?from=&to=&status=`. Phân trang.
+**Auth**: `TheaterManager`. Suất của người gọi (mọi trạng thái), sắp theo giờ bắt đầu. Lọc `?from=&to=&status=`:
+`from` tính cả (`startsAt >= from`), `to` không tính (`startsAt < to`), `status` là đúng một trong `NotOnSale` /
+`OnSale` / `Cancelled` (sai chữ hoa thường hay giá trị lạ ⇒ `400 VALIDATION_FAILED`). Phân trang như
+`GET /api/movies`.
+`200` — `{ items: [{ id, movieId, movieTitle, roomId, roomName, startsAt, endsAt, status }], page, pageSize, totalCount }`.
 
 ---
 
@@ -261,7 +269,12 @@ Suất của người gọi, lọc `?from=&to=&status=`. Phân trang.
 
 ### `GET /api/showtimes/{showtimeId}/seats` — `FR-13`, `BR-23`, `SC-11`
 
-**Auth**: không. **Cache**: Redis (bài toán #9, #10). Chỉ suất `OnSale` chưa bắt đầu; khác ⇒ `404`.
+**Auth**: không. **Cache**: Redis (bài toán #9, #10; từ M3-03 — trước đó đọc thẳng DB và `asOf` là lúc đọc). Chỉ
+suất `OnSale` chưa bắt đầu; khác (không tồn tại, `NotOnSale`, `Cancelled`, đã bắt đầu) ⇒ cùng một `404 SHOWTIME_NOT_FOUND`
+(`FR-34`): không lộ suất chưa mở bán.
+
+Bố cục (`row`, `number`, loại ghế) là bản chép trong `inventory.showtime_seats`; `Inventory` chỉ hỏi `Scheduling`
+(qua `Scheduling.Contracts`) trạng thái, giờ bắt đầu và **giá** của suất.
 
 `200`:
 
@@ -289,20 +302,28 @@ Suất của người gọi, lọc `?from=&to=&status=`. Phân trang.
 
 ### `GET /api/manager/showtimes/{showtimeId}/availability` — `FR-23`
 
-**Auth**: chủ suất / `Administrator`; khác ⇒ `404`.
+**Auth**: chủ suất / `Administrator`; khác ⇒ `404 SHOWTIME_NOT_FOUND` (cùng mã với suất không tồn tại; không `403`).
+Xem được ở mọi trạng thái của suất.
 `200` — `{ roomSeatCount, available, held, sold, blocked }` với `available + held + sold + blocked =
-roomSeatCount` (ghế `Held` quá hạn tính vào `available`).
+roomSeatCount` (ghế `Held` quá hạn tính vào `available`); `roomSeatCount` là số ghế đã sinh cho suất — một ghế
+mỗi ghế phòng (R1).
 
 ### `POST /api/manager/showtimes/{showtimeId}/seats/block` · `/seats/unblock` — `FR-20`, `BR-11`
 
-**Auth**: chủ suất / `Administrator`. Body `{ seatIds: [...] }`. All-or-nothing như giữ ghế.
-`200` — `{ blocked: [...] }`.
+**Auth**: chủ suất / `Administrator`. Body `{ seatIds: [...] }`, 1–500 phần tử (thiếu / rỗng ⇒
+`400 VALIDATION_FAILED`). All-or-nothing như giữ ghế: một ghế không đạt ⇒ không ghế nào đổi.
+`200` — `{ blocked: [...] }` cho `block`, `{ unblocked: [...] }` cho `unblock`, theo thứ tự của yêu cầu.
+
+`block` chỉ đổi ghế `Available` hoặc `Held` đã quá hạn (xoá thông tin giữ); `unblock` chỉ đổi ghế `Blocked`. Mỗi
+ghế đổi tăng `version` thêm 1. Ghế không còn ở trạng thái nguồn (kể cả gọi lặp) bị từ chối, không đổi gì.
 
 | Status | `code` |
 |---|---|
-| `409` | `SEATS_NOT_BLOCKABLE` + `seatIds` — ghế đang giữ / đã bán (`INV-05`) |
+| `404` | `SHOWTIME_NOT_FOUND` — suất không tồn tại hoặc không phải của người gọi |
+| `409` | `SEATS_NOT_BLOCKABLE` + `seatIds` — ghế đang giữ (còn hạn) / đã bán / đã chặn (`INV-05`); chỉ `block` |
+| `409` | `SEATS_NOT_UNBLOCKABLE` + `seatIds` — ghế không ở `Blocked`; chỉ `unblock` |
 | `409` | `SHOWTIME_CANCELLED` |
-| `422` | `INVALID_SEATS` |
+| `422` | `INVALID_SEATS` + `seatIds` — id không phải ghế của suất, hoặc id lặp |
 
 ---
 
