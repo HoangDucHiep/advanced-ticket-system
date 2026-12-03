@@ -1,7 +1,7 @@
 # M1-05: Thanh toán, webhook Stripe, cấp vé và E2E `J01_happy_path`
 
 Mode: pair-tdd
-Status: ready
+Status: in-progress
 Blocked by: M1-04
 Traces to: FR-05, FR-16, FR-38
 Concurrency: #7 (phần trùng event)
@@ -47,7 +47,7 @@ Test E2E `J01_happy_path` là demo của milestone M1.
 
 ## Test
 AI viết các test này trước. Dùng **sự kiện thật** của Stripe test mode, gửi vào webhook ký bằng webhook secret của ta; chạy khi có
-`STRIPE_TEST_SECRET_KEY` (xem câu hỏi mở Q30 về CI).
+khoá test `Stripe__SecretKey` (`concurrency.md` #7, "Test chứng minh").
 
 | Test | Khẳng định | Đỏ nếu… |
 |---|---|---|
@@ -69,5 +69,5 @@ AI viết các test này trước. Dùng **sự kiện thật** của Stripe tes
 
 ## Done khi
 - [ ] `J01_happy_path` xanh với Stripe test mode; các test còn lại xanh
-- [ ] Không secret Stripe trong diff; chỉ `Payment` reference thư viện Stripe (arch test quy tắc 7 xanh)
-- [ ] Phép thử âm tính của `Webhook_same_event_twice_issues_tickets_once` (bỏ unique) đã chạy ra đỏ
+- [x] Không secret Stripe trong diff; chỉ `Payment` reference thư viện Stripe (arch test quy tắc 7 xanh)
+- [x] Phép thử âm tính của `Webhook_same_event_twice_issues_tickets_once` (bỏ unique) đã chạy ra đỏ

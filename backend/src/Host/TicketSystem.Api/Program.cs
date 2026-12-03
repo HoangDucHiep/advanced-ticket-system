@@ -6,6 +6,7 @@ using TicketSystem.IdentityAccess;
 using TicketSystem.Inventory;
 using TicketSystem.Payment;
 using TicketSystem.Scheduling;
+using TicketSystem.Shared.Infrastructure.Configuration;
 using TicketSystem.Shared.Infrastructure.Observability;
 using TicketSystem.Shared.Infrastructure.Persistence;
 using TicketSystem.Shared.Infrastructure.Web;
@@ -13,11 +14,14 @@ using TicketSystem.Ticketing;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Development: local secrets live in the .env at the root of the repository, next to docker-compose.yml (B11).
+builder.Configuration.AddDotEnvFile(builder.Environment);
+
 var postgres = builder.Configuration.GetConnectionString("Postgres")
     ?? throw new InvalidOperationException(
-        "No ConnectionStrings:Postgres found. Please add it to appsettings.json or user secrets.");
+        "No ConnectionStrings:Postgres found. Set ConnectionStrings__Postgres in the .env at the root of the repository.");
 var redis = builder.Configuration.GetConnectionString("Redis")
-    ?? throw new InvalidOperationException("Thiếu ConnectionStrings:Redis.");
+    ?? throw new InvalidOperationException("No ConnectionStrings:Redis found. It is set in appsettings.json; override it with ConnectionStrings__Redis.");
 
 
 builder.Services.AddApiLogging(builder.Configuration);

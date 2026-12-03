@@ -64,4 +64,30 @@ internal static class BookingErrors
         Action = "Pick one of your own bookings.",
         Type = ErrorType.NotFound,
     };
+
+    /// <summary>The hold ended: the seats may belong to someone else by now, so the booking cannot be paid.</summary>
+    public static Error Expired { get; } = new()
+    {
+        Code = "BOOKING_EXPIRED",
+        Title = "The booking has expired",
+        Action = "Hold the seats again.",
+        Type = ErrorType.Conflict,
+    };
+
+    public static Error AlreadyPaid { get; } = new()
+    {
+        Code = "BOOKING_ALREADY_PAID",
+        Title = "The booking is already paid",
+        Action = "Open your tickets.",
+        Type = ErrorType.Conflict,
+    };
+
+    /// <summary>A cancelled booking has no seats any more.</summary>
+    public static Error NotPayable { get; } = new()
+    {
+        Code = "BOOKING_NOT_PAYABLE",
+        Title = "The booking cannot be paid",
+        Action = "Hold the seats again.",
+        Type = ErrorType.Conflict,
+    };
 }

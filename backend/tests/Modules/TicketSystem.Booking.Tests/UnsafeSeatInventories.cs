@@ -70,6 +70,9 @@ internal sealed class ReadThenWrite(IUnitOfWork unitOfWork) : ISeatInventory
         UnsafeSeatInventories.FindAsync(
             (NpgsqlConnection)unitOfWork.Connection, unitOfWork.Transaction as NpgsqlTransaction, showtimeId, seatIds, ct);
 
+    public Task<IReadOnlyList<Guid>> SellAsync(Guid holdId, CancellationToken ct) =>
+        throw new NotSupportedException("The negative controls of M1-04 only hold seats; selling is not part of them.");
+
     public async Task<SeatHoldResult> HoldAsync(
         Guid showtimeId, IReadOnlyCollection<Guid> seatIds, Guid holdId, DateTimeOffset heldUntil, CancellationToken ct)
     {
@@ -129,6 +132,9 @@ internal sealed class PerSeatTransaction(IUnitOfWork unitOfWork, IConfiguration 
     public Task<IReadOnlyList<SeatForHold>> FindSeatsAsync(Guid showtimeId, IReadOnlyCollection<Guid> seatIds, CancellationToken ct) =>
         UnsafeSeatInventories.FindAsync(
             (NpgsqlConnection)unitOfWork.Connection, unitOfWork.Transaction as NpgsqlTransaction, showtimeId, seatIds, ct);
+
+    public Task<IReadOnlyList<Guid>> SellAsync(Guid holdId, CancellationToken ct) =>
+        throw new NotSupportedException("The negative controls of M1-04 only hold seats; selling is not part of them.");
 
     public async Task<SeatHoldResult> HoldAsync(
         Guid showtimeId, IReadOnlyCollection<Guid> seatIds, Guid holdId, DateTimeOffset heldUntil, CancellationToken ct)

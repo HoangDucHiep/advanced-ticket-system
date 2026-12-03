@@ -1,5 +1,5 @@
 # Creates the development accounts (one per role). Needs the dev database running (scripts/dev-up.ps1) and the
-# secret Seed:Password (user-secrets or the Seed__Password environment variable; at least 10 characters).
+# secret Seed:Password (Seed__Password in the .env at the root of the repository, or the environment; at least 10 characters).
 $ErrorActionPreference = 'Stop'
 
 $repositoryRoot = Split-Path -Parent $PSScriptRoot

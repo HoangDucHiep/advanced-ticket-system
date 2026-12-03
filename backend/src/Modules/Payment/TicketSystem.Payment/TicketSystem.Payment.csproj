@@ -4,6 +4,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Only this module may reference the Stripe SDK (architecture rule 7). -->
+    <PackageReference Include="Stripe.net" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\TicketSystem.Payment.Contracts\TicketSystem.Payment.Contracts.csproj" />
     <ProjectReference
       Include="..\..\..\Shared\TicketSystem.Shared.Abstractions\TicketSystem.Shared.Abstractions.csproj" />

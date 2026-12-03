@@ -45,6 +45,29 @@ internal sealed class SeatInventory(IUnitOfWork unitOfWork) : ISeatInventory
         RETURNING id
         """;
 
+    // Hand-written (C-20, data-model "Câu SQL tay" #2, concurrency.md #7 step 3a): Held -> Sold by hold_id in one
+    // conditional statement. EF's ExecuteUpdate returns a row count, not the ids that changed. hold_id and status are
+    // both in the WHERE, so a seat that another booking took over (a different hold_id) or that is no longer Held is
+    // never sold for this hold (R3). hold_id and held_until are cleared because the CHECK ck_showtime_seats_hold
+    // allows them only on a Held seat; version moves the seat map cache forward. The seats are locked in ascending id
+    // order first (concurrency.md, global lock order, rule 4): the booking row locked by the caller does not keep the
+    // other writers away, because a new hold (HoldAsync) or a block may take a Held seat whose held_until has just
+    // passed without touching bookings. A plain UPDATE locks rows in scan order; against HoldAsync's ORDER BY id that
+    // could deadlock on a booking of two seats or more.
+    private const string SellSeatsSql = """
+        UPDATE inventory.showtime_seats AS seat
+        SET status = 'Sold', hold_id = NULL, held_until = NULL, version = seat.version + 1
+        FROM (
+            SELECT id
+            FROM inventory.showtime_seats
+            WHERE hold_id = @holdId AND status = 'Held'
+            ORDER BY id
+            FOR UPDATE
+        ) AS locked
+        WHERE seat.id = locked.id AND seat.hold_id = @holdId AND seat.status = 'Held'
+        RETURNING seat.id
+        """;
+
     /// <inheritdoc />
     public async Task<IReadOnlyList<SeatForHold>> FindSeatsAsync(
         Guid showtimeId, IReadOnlyCollection<Guid> seatIds, CancellationToken ct)
@@ -95,6 +118,14 @@ internal sealed class SeatInventory(IUnitOfWork unitOfWork) : ISeatInventory
         }
 
         return new SeatHoldResult([]);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> SellAsync(Guid holdId, CancellationToken ct)
+    {
+        var sold = await unitOfWork.Connection.QueryAsync<Guid>(new CommandDefinition(
+            SellSeatsSql, new { holdId }, unitOfWork.Transaction, cancellationToken: ct));
+        return [.. sold.Order()];
     }
 
     private sealed record LockedSeat(Guid SeatId, bool Takeable);

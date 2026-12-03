@@ -29,6 +29,7 @@ public static class BookingModule
 
         services.AddScoped<IBookingRepository, BookingRepository>();
         services.AddScoped<IDatabaseClock, DatabaseClock>();
+        services.AddScoped<IBookingPaymentSql, BookingPaymentSql>();
 
         return services;
     }

@@ -5,6 +5,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\TicketSystem.Ticketing.Contracts\TicketSystem.Ticketing.Contracts.csproj" />
+    <ProjectReference Include="..\..\Booking\TicketSystem.Booking.Contracts\TicketSystem.Booking.Contracts.csproj" />
+    <ProjectReference
+      Include="..\..\IdentityAccess\TicketSystem.IdentityAccess.Contracts\TicketSystem.IdentityAccess.Contracts.csproj" />
     <ProjectReference
       Include="..\..\..\Shared\TicketSystem.Shared.Abstractions\TicketSystem.Shared.Abstractions.csproj" />
     <ProjectReference

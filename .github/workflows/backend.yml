@@ -32,7 +32,10 @@ jobs:
             - run: dotnet build --no-restore --configuration Release
 
             # trx = per-test results, coverage = Cobertura from coverlet. Coverage is reported, never a gate (C-30).
-            - run: >-
+            # Tests that call Stripe test mode run only when the repository secret exists; otherwise they are skipped.
+            - env:
+                  Stripe__SecretKey: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
+              run: >-
                   dotnet test --no-build --configuration Release
                   --logger "trx;LogFileName=test-results.trx"
                   --collect:"XPlat Code Coverage"

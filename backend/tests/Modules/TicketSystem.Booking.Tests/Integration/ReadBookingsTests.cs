@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 
 using TicketSystem.Testing;
 
@@ -76,7 +77,7 @@ public sealed class ReadBookingsTests(ContainersFixture containers) : BookingTes
         body.GetProperty("showtime").GetProperty("id").GetGuid().ShouldBe(showtime);
         body.GetProperty("showtime").GetProperty("movieTitle").GetString().ShouldBe("A movie");
         body.TryGetProperty("createdAt", out _).ShouldBeTrue();
-        body.TryGetProperty("payment", out _).ShouldBeFalse();
+        (body.TryGetProperty("payment", out var payment) && payment.ValueKind != JsonValueKind.Null).ShouldBeFalse();
     }
 
     [Fact]

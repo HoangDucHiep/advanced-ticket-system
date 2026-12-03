@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using TicketSystem.Booking.Api.Requests;
 using TicketSystem.Booking.Application.Bookings;
 using TicketSystem.Booking.Application.Holds;
+using TicketSystem.Booking.Application.Payments;
 using TicketSystem.IdentityAccess.Contracts;
 using TicketSystem.Shared.Abstractions.Application;
 using TicketSystem.Shared.Abstractions.Results;
@@ -22,6 +23,7 @@ public sealed class BookingsController(
     ICommandHandler<HoldSeatsCommand, HoldSeatsResponse> holdSeats,
     IQueryHandler<GetMyBookingsQuery, PagedResponse<BookingSummaryResponse>> getMyBookings,
     IQueryHandler<GetBookingQuery, BookingResponse> getBooking,
+    ICommandHandler<PayBookingCommand, BookingPaymentResponse> payBooking,
     ICurrentUser currentUser) : ApiControllerBase
 {
     private Guid CallerId =>
@@ -56,5 +58,18 @@ public sealed class BookingsController(
     {
         var result = await getBooking.HandleAsync(new GetBookingQuery(CallerId, bookingId), ct);
         return FromResult(result, booking => Ok(booking));
+    }
+
+    /// <summary>
+    /// Starts the payment of the booking, or returns the one already started: 200 with the intent and its client secret,
+    /// 404 <c>BOOKING_NOT_FOUND</c>, 409 <c>BOOKING_EXPIRED</c> / <c>BOOKING_ALREADY_PAID</c> / <c>BOOKING_NOT_PAYABLE</c>,
+    /// or 502 <c>PAYMENT_PROVIDER_UNAVAILABLE</c> (api-contract). No body and no idempotency key: the intent is unique per booking.
+    /// </summary>
+    [HttpPost("bookings/{bookingId:guid}/payment")]
+    [ProducesResponseType<BookingPaymentResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Pay(Guid bookingId, CancellationToken ct)
+    {
+        var result = await payBooking.HandleAsync(new PayBookingCommand(CallerId, bookingId), ct);
+        return FromResult(result, payment => Ok(payment));
     }
 }

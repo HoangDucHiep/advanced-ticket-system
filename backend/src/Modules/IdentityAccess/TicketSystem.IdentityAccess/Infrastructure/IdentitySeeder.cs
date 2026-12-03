@@ -11,7 +11,7 @@ using TicketSystem.Shared.Infrastructure.Persistence;
 
 namespace TicketSystem.IdentityAccess.Infrastructure;
 
-/// <summary>Settings of the seed command. The password comes from user-secrets or the environment, never from a file in git.</summary>
+/// <summary>Settings of the seed command. The password comes from the .env of the repository (Development) or the environment, never from a file in git.</summary>
 internal sealed class SeedOptions
 {
     public const string SectionName = "Seed";

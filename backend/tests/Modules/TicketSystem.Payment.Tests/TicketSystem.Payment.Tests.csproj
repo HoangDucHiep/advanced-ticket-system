@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- One project for the whole M1-05 flow: payment, webhook and tickets cross three modules, and the tests need the
+       internals of Payment (the gateway port that the fake replaces). Tickets are read through HTTP only. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Modules\Payment\TicketSystem.Payment\TicketSystem.Payment.csproj" />
+    <ProjectReference Include="..\..\..\src\Modules\Payment\TicketSystem.Payment.Contracts\TicketSystem.Payment.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\src\Modules\Booking\TicketSystem.Booking.Contracts\TicketSystem.Booking.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\src\Modules\IdentityAccess\TicketSystem.IdentityAccess.Contracts\TicketSystem.IdentityAccess.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\src\Shared\TicketSystem.Shared.Abstractions\TicketSystem.Shared.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>
