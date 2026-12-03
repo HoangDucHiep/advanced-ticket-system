@@ -34,4 +34,9 @@ public enum ErrorType
     /// Operation violates a domain invariant or business rule (maps to 422).
     /// </summary>
     BusinessRule,
+
+    /// <summary>
+    /// An external provider the operation depends on failed or did not answer; retrying is safe (maps to 502).
+    /// </summary>
+    ProviderUnavailable,
 }

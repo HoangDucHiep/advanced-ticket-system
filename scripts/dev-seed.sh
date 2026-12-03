@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Creates the development accounts (one per role). Needs the dev database running (scripts/dev-up.sh) and the
-# secret Seed:Password (user-secrets or the Seed__Password environment variable; at least 10 characters).
+# secret Seed:Password (Seed__Password in the .env at the root of the repository, or the environment; at least 10 characters).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"

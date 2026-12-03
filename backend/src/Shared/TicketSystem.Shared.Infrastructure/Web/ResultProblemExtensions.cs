@@ -19,6 +19,7 @@ public static class ResultProblemExtensions
         ErrorType.NotFound => StatusCodes.Status404NotFound,
         ErrorType.Conflict => StatusCodes.Status409Conflict,
         ErrorType.BusinessRule => StatusCodes.Status422UnprocessableEntity,
+        ErrorType.ProviderUnavailable => StatusCodes.Status502BadGateway,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "No HTTP status mapped for this error type."),
     };
 

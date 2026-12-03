@@ -2,6 +2,7 @@ using Dapper;
 
 using TicketSystem.Booking.Application.Holds;
 using TicketSystem.Booking.Domain.Bookings;
+using TicketSystem.Payment.Contracts;
 using TicketSystem.Scheduling.Contracts;
 using TicketSystem.Shared.Abstractions.Application;
 using TicketSystem.Shared.Abstractions.Persistence;
@@ -9,8 +10,8 @@ using TicketSystem.Shared.Abstractions.Results;
 
 namespace TicketSystem.Booking.Application.Bookings;
 
-/// <summary>Read side (B8): one booking of the caller with its seats. Owner only; the owner filter is the 404 of someone else's.</summary>
-internal sealed class GetBookingHandler(IUnitOfWork unitOfWork, IShowtimeLookup showtimes)
+/// <summary>Read side (B8): one booking of the caller with its seats and payment. Owner only; the owner filter is the 404 of someone else's.</summary>
+internal sealed class GetBookingHandler(IUnitOfWork unitOfWork, IShowtimeLookup showtimes, IPayments payments)
     : IQueryHandler<GetBookingQuery, BookingResponse>
 {
     // Hand-written (C-20): a flat DTO of the booking and its lines in one round trip, no aggregate to rebuild. The
@@ -47,6 +48,9 @@ internal sealed class GetBookingHandler(IUnitOfWork unitOfWork, IShowtimeLookup 
         var lines = (await result.ReadAsync<BookingLineResponse>()).ToList();
         var header = (await showtimes.FindHeadersAsync([booking.ShowtimeId], ct)).Single();
 
+        // Payment answers on the same connection and transaction; null until the customer started paying.
+        var payment = await payments.FindByBookingAsync(query.BookingId, ct);
+
         return new BookingResponse(
             booking.Id,
             new BookingShowtimeResponse(header.ShowtimeId, header.MovieTitle, header.StartsAt),
@@ -54,7 +58,8 @@ internal sealed class GetBookingHandler(IUnitOfWork unitOfWork, IShowtimeLookup 
             booking.ExpiresAt,
             booking.CreatedAt,
             lines,
-            booking.TotalAmount);
+            booking.TotalAmount,
+            payment is null ? null : new BookingPaymentStatusResponse(payment.Status, payment.RefundStatus));
     }
 
     private sealed record BookingRow(

@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace TicketSystem.Shared.Infrastructure.Web;
 
 /// <summary>
-/// Settings for validating access tokens. The signing key comes from user-secrets or an environment
+/// Settings for validating access tokens. The signing key comes from the .env of the repository (Development) or an environment
 /// variable, never from appsettings.
 /// </summary>
 public sealed class JwtOptions

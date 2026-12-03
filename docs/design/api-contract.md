@@ -380,7 +380,8 @@ hai bộ ghế (`FR-37`). **Rate limit**: `hold`. **Admission control**: có (#1
 ### `GET /api/bookings/{bookingId}` — `FR-10`, `BR-30`
 
 **Auth**: chủ đơn; khác ⇒ `404 BOOKING_NOT_FOUND`.
-`200` — đơn + `lines` + `payment: { status, refundStatus }` (đọc qua `Payment.Contracts`) — đây là
+`200` — đơn + `lines` + `payment: { status, refundStatus }` (đọc qua `Payment.Contracts`; `null` khi đơn chưa có
+`Payment intent`, tức người xem chưa bấm thanh toán) — đây là
 nơi người xem thấy "đang hoàn / đã hoàn tiền" khi suất bị hủy.
 
 ### `POST /api/bookings/{bookingId}/cancel` — `FR-18`, `BR-21`
@@ -444,7 +445,7 @@ Chuỗi mã: `v1.<kid>.<payload>.<signature>`
 | `signature` | `base64url` của `HMAC-SHA256` với khoá `key[kid]`, trên chuỗi `"v1." + kid + "." + payload` |
 
 - `kid`: id khoá ký, để **xoay khoá** mà vé cũ vẫn quét được (giữ khoá cũ ở chế độ chỉ-xác-minh). Khoá
-  trong cấu hình bí mật (user-secrets / biến môi trường), **không** trong DB.
+  trong cấu hình bí mật (`.env` ở máy dev / biến môi trường, B11), **không** trong DB.
 - So sánh chữ ký **constant-time** (`CryptographicOperations.FixedTimeEquals`).
 - Không có hạn dùng riêng trong mã: vé dùng được cho tới khi check-in, trừ khi suất bị hủy.
 - Không lưu mã — tính lại từ `ticketing.tickets` (`data-model.md`).
@@ -458,7 +459,8 @@ seatLabel, qr, checkedInAt }] }`. Suất `Cancelled` ⇒ `showtime.status = "Can
 
 ### `GET /api/bookings/{bookingId}/tickets` — `FR-17`
 
-**Auth**: chủ đơn (kiểm qua `tickets.customer_id`); không có vé / không phải chủ ⇒ `404`.
+**Auth**: chủ đơn (kiểm qua `tickets.customer_id`); không có vé / không phải chủ ⇒ `404 BOOKING_NOT_FOUND` (cùng
+mã với đọc đơn: người khác không phân biệt được "đơn không có vé" với "đơn không tồn tại").
 `200` — vé của đơn, mỗi vé một `qr`.
 
 ### `POST /api/check-in/scan` — `FR-07`, `FR-08`, `FR-25`, `FR-33`, `FR-35`

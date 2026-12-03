@@ -14,7 +14,7 @@ public sealed record BookingSummaryResponse(
     long TotalAmount,
     int SeatCount);
 
-/// <summary>One booking with its seats. No payment yet (M1-05).</summary>
+/// <summary>One booking with its seats and, once the customer started paying, its payment.</summary>
 public sealed record BookingResponse(
     Guid BookingId,
     BookingShowtimeResponse Showtime,
@@ -22,4 +22,10 @@ public sealed record BookingResponse(
     DateTimeOffset ExpiresAt,
     DateTimeOffset CreatedAt,
     IReadOnlyList<BookingLineResponse> Lines,
-    long TotalAmount);
+    long TotalAmount,
+    BookingPaymentStatusResponse? Payment);
+
+/// <summary>The payment of a booking as the customer sees it.</summary>
+/// <param name="Status">State of the payment intent.</param>
+/// <param name="RefundStatus">State of the refund, or <c>null</c> when there is none.</param>
+public sealed record BookingPaymentStatusResponse(string Status, string? RefundStatus);

@@ -11,9 +11,12 @@ using Microsoft.Extensions.Time.Testing;
 using Serilog.Core;
 
 using TicketSystem.IdentityAccess.Contracts;
+using TicketSystem.Shared.Infrastructure.Configuration;
 using TicketSystem.Shared.Infrastructure.Persistence;
 using TicketSystem.Testing.Auth;
 using TicketSystem.Testing.Sample;
+
+using TicketSystem.Testing.Stripe;
 
 namespace TicketSystem.Testing;
 
@@ -30,6 +33,12 @@ public class ApiFactory : WebApplicationFactory<Program>
 
     /// <summary>Placeholder Redis connection string for tests that never touch Redis.</summary>
     public const string OfflineRedis = "localhost:6379,abortConnect=false";
+
+    /// <summary>The webhook signing secret every test host is configured with; <see cref="StripeTestSigner"/> signs with it.</summary>
+    public const string StripeWebhookSecret = "whsec_test_secret";
+
+    /// <summary>Placeholder Stripe secret key for hosts that never call Stripe (the options must still validate on start).</summary>
+    public const string StripeDummySecretKey = "sk_test_dummy";
 
     private readonly string _postgres;
     private readonly string _redis;
@@ -120,12 +129,15 @@ public class ApiFactory : WebApplicationFactory<Program>
     {
         builder.UseEnvironment(EnvironmentName);
 
-        // Tests must not depend on the machine: in Development the host also reads the developer's user-secrets
-        // (connection strings, Seed:Password...), which would leak into the test host. Drop that source.
+        // Tests must not depend on the machine: in Development the host also reads the developer's user-secrets and
+        // the .env of the repository (connection strings, Seed:Password...), which would leak into the test host.
+        // Drop both sources. The Stripe test key is the one exception, set below on purpose (StripeTestKey).
         builder.ConfigureAppConfiguration((_, configuration) =>
         {
-            foreach (var source in configuration.Sources.OfType<JsonConfigurationSource>()
-                         .Where(source => source.Path == "secrets.json").ToList())
+            foreach (var source in configuration.Sources
+                         .Where(source => source is DotEnvConfigurationSource
+                             || (source is JsonConfigurationSource json && json.Path == "secrets.json"))
+                         .ToList())
             {
                 configuration.Sources.Remove(source);
             }
@@ -139,6 +151,8 @@ public class ApiFactory : WebApplicationFactory<Program>
             ["Jwt:Issuer"] = TestJwt.Issuer,
             ["Jwt:Audience"] = TestJwt.Audience,
             ["Jwt:SigningKey"] = TestJwt.SigningKey,
+            ["Stripe:SecretKey"] = StripeTestKey.Value ?? StripeDummySecretKey,
+            ["Stripe:WebhookSecret"] = StripeWebhookSecret,
         };
         if (UnsafeVariant is not null)
         {

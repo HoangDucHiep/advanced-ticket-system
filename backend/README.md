@@ -13,13 +13,12 @@ Từ thư mục gốc repository, chạy `.\scripts\dev-up.ps1` trên PowerShell
 
 ## Cấu hình và chạy API
 
-Từ thư mục gốc, đặt cấu hình cục bộ bằng User Secrets:
+Mọi cấu hình và secret ở máy dev nằm trong **một file `.env` ở gốc repository** (git bỏ qua file này). `dev-up` tạo nó từ `.env.example`; mở ra và thay mọi giá trị giả:
 
-- `dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5432;Database=ticketsystem;Username=ticket;Password=<mật khẩu trong .env>" --project backend/src/Host/TicketSystem.Api`
-- `dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379" --project backend/src/Host/TicketSystem.Api`
-- `dotnet user-secrets set "Jwt:SigningKey" "<khóa ngẫu nhiên ít nhất 32 ký tự>" --project backend/src/Host/TicketSystem.Api`
+- Khối đầu (`POSTGRES_*`, `REDIS_PORT`, `PGADMIN_*`) do Docker Compose đọc.
+- Khối API do API đọc khi chạy ở Development: `ConnectionStrings__Postgres` (khớp với `POSTGRES_*`), `Jwt__SigningKey` (ít nhất 32 ký tự ngẫu nhiên), `Seed__Password`, `Stripe__SecretKey` (khoá test `sk_test_...`), `Stripe__WebhookSecret` (`whsec_...` do `stripe listen` in ra). Dấu `__` thành `:`, nên `Stripe__SecretKey` là cấu hình `Stripe:SecretKey`.
 
-`Jwt:SigningKey` phải dài ít nhất 32 ký tự và tuyệt đối không được commit. Không đưa mật khẩu hoặc khóa thật vào lệnh được lưu trong shell history.
+Biến môi trường thật cùng tên thắng `.env`. User Secrets cũ vẫn được đọc nhưng `.env` thắng; muốn dọn: `dotnet user-secrets clear --project backend/src/Host/TicketSystem.Api`. Production không đọc `.env`. Không bao giờ commit `.env` hay dán khoá vào lệnh được lưu trong shell history.
 
 Chạy API bằng `dotnet run --project backend/src/Host/TicketSystem.Api`. HTTP lắng nghe tại `http://localhost:5142`; HTTPS tại `https://localhost:7137`. Health check là `http://localhost:5142/health/live` và `http://localhost:5142/health/ready`. Trong môi trường Development, OpenAPI ở `/openapi/v1.json` và Scalar ở `/scalar/v1`.
 
@@ -37,7 +36,7 @@ Các request mẫu dạng `.http` thuộc thư mục `backend/http/`; hiện ch�
 
 Lệnh seed tạo mỗi vai trò một tài khoản: `customer@ticket.local`, `manager@ticket.local`, `gate@ticket.local`, `admin@ticket.local`, cùng một mật khẩu lấy từ cấu hình `Seed:Password` (ít nhất 10 ký tự, không được commit). Lệnh chạy lại nhiều lần vẫn an toàn (tài khoản đã có thì bỏ qua) và từ chối chạy khi môi trường là Production.
 
-1. Đặt mật khẩu một lần: `dotnet user-secrets set "Seed:Password" "<mật khẩu ít nhất 10 ký tự>" --project backend/src/Host/TicketSystem.Api` (hoặc biến môi trường `Seed__Password`).
+1. Đặt mật khẩu một lần: `Seed__Password=<ít nhất 10 ký tự>` trong `.env`.
 2. Bật dịch vụ: `.\scripts\dev-up.ps1` hoặc `bash scripts/dev-up.sh`.
 3. Chạy `.\scripts\dev-seed.ps1` hoặc `bash scripts/dev-seed.sh`; script chạy `migrate` rồi `seed` (tương đương `dotnet run --project backend/src/Host/TicketSystem.Api -- seed`).
 

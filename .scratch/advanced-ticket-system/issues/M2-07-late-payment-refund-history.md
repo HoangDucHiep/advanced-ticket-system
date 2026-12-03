@@ -37,7 +37,7 @@ Tiền đã thu thì không bao giờ mất mà không có vé: thanh toán đ�
 - [`ADR-0006`](../../../docs/adr/0006-payment-expiry-refund-flow.md), [`ADR-0010`](../../../docs/adr/0010-payment-intent-states.md).
 
 ## Test
-AI viết các test này trước. Test Stripe chạy khi có `STRIPE_TEST_SECRET_KEY` (xem Q30).
+AI viết các test này trước. Test Stripe chạy khi có khoá test `Stripe__SecretKey` (`concurrency.md` #7, "Test chứng minh").
 
 | Test | Khẳng định | Đỏ nếu… |
 |---|---|---|

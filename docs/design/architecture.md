@@ -31,7 +31,7 @@ Kiến trúc ở đây không phải "folder nào chứa file nào", mà là **m
 | Load test | k6 (Docker image `grafana/k6`) |
 | Observability | Serilog + correlation ID → OTel / Prometheus / Grafana |
 | Infra | Docker Compose, GitHub Actions, GitHub repo public; production: một EC2 + Compose, Caddy (TLS), image trên GHCR, Terraform, deploy qua OIDC + SSM (ADR-0020) |
-| Config | `appsettings.json` non-secret + user-secrets + biến môi trường |
+| Config | `appsettings.json` non-secret + `.env` ở gốc repo (chỉ Development) + biến môi trường (B11) |
 
 Quy tắc dùng nhiều tầng: **một hot path chỉ đi qua một tầng truy cập dữ liệu**.
 

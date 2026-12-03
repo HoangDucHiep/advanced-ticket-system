@@ -386,7 +386,10 @@ Hai webhook cùng `event.id` đồng thời: `INSERT` thứ hai **chờ** unique
 thứ nhất commit ⇒ bỏ qua. Hai `event.id` **khác nhau** cùng nghĩa "thành công": lệnh `→ Paid` và
 `Unpaid → Captured` có điều kiện trạng thái ⇒ lần hai 0 dòng ⇒ bỏ qua (`state-machines.md`).
 
-Số tiền trong sự kiện ≠ `payment_intents.amount` ⇒ không cấp vé, `RefundPending` + log `Critical`.
+Số tiền trong sự kiện ≠ `payment_intents.amount` ⇒ không cấp vé, `RefundPending` + log `Critical`. Phép so số
+tiền chạy **trước** bước 3 (`→ Paid`): nếu chạy sau, đơn đã `Paid` mà không có vé — đúng tình huống R6 cấm.
+Trước khi có nhánh hoàn tiền (M2-07), lệch số tiền chỉ ghi sự kiện + log `Critical`; intent giữ `Unpaid`, đơn
+giữ `AwaitingPayment`.
 
 **Gửi hoàn tiền** (outbox, ngoài transaction): `POST /v1/refunds` với `Idempotency-Key = refunds.id`.
 Worker chết sau khi Stripe đã hoàn ⇒ lease hết ⇒ worker khác gọi lại cùng key ⇒ Stripe trả **cùng**
@@ -408,8 +411,13 @@ gửi lại; ghi `payment.webhook_failures` ở transaction riêng; ≥ 5 lần 
 
 Dùng **sự kiện thật** từ Stripe test mode (`NR` "không giả lập"): test tạo PaymentIntent thật, xác
 nhận bằng thẻ test `pm_card_visa`, lấy sự kiện thật qua `GET /v1/events`, rồi gửi lại nó vào webhook
-của ta (ký bằng webhook secret của ta — như Stripe gửi lại). Test chạy khi có biến môi trường
-`STRIPE_TEST_SECRET_KEY`; CI có secret này.
+của ta (ký bằng webhook secret của ta — như Stripe gửi lại). Test chạy khi có khoá test
+`Stripe__SecretKey` (bắt đầu bằng `sk_test_`; đọc từ biến môi trường, nếu không có thì từ `.env` — B11); thiếu khoá thì
+test được đánh dấu **Skip** (không xanh giả). CI truyền repository secret `STRIPE_TEST_SECRET_KEY` vào bước test dưới
+tên `Stripe__SecretKey` nếu secret được đặt. Không cần Stripe CLI trong CI: sự kiện lấy qua
+`GET /v1/events` và tự ký lại, nên không phải mở đường webhook từ Stripe vào runner. Stripe CLI chỉ dùng khi thử tay
+ở máy (`stripe listen` chuyển tiếp webhook tới `localhost`). Các test không cần gọi Stripe (chữ ký sai, sự kiện
+trùng, lệch số tiền, rollback) tự dựng payload `payment_intent.succeeded` và ký bằng secret test, nên luôn chạy.
 
 - `Webhook_SameEventThreeTimesConcurrently_OneTransitionOneTicketSet` ⇒ đúng 1 dòng `payment_events`,
   1 dòng lịch sử `→ Paid`, số vé = số ghế. **Đỏ nếu** bỏ `UNIQUE (stripe_event_id)` **và** điều kiện

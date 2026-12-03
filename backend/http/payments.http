@@ -1,0 +1,118 @@
+# Manual payment walkthrough (M1-05). Before running it:
+#   1. Set Stripe__SecretKey (sk_test_...) in the .env at the root of the repository; never commit .env.
+#   2. Run scripts/dev-seed.ps1, then start the API on port 5142.
+#   3. In another terminal, run: stripe listen --forward-to localhost:5142/api/webhooks/stripe
+#      Put the printed whsec_... value in .env as Stripe__WebhookSecret, then restart the API.
+# @password is Seed__Password from .env (the password of the seeded customer).
+@baseUrl = http://localhost:5142
+@password = change-me
+@showtimeId = fill-in-on-sale-showtime-uuid
+@seatA = fill-in-seat-uuid-A
+@seatB = fill-in-seat-uuid-B
+@otherEmail = second-customer@ticket.local
+@otherPassword = change-me-2
+
+# Log in as the seeded Customer; expect 200 with accessToken.
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "customer@ticket.local",
+  "password": "{{password}}"
+}
+
+###
+@token = {{login.response.body.accessToken}}
+
+# Hold seats A and B; expect 201 with a bookingId and server-priced lines.
+# @name holdSeats
+POST {{baseUrl}}/api/showtimes/{{showtimeId}}/bookings
+Authorization: Bearer {{token}}
+Idempotency-Key: {{$guid}}
+Content-Type: application/json
+
+{
+  "seatIds": ["{{seatA}}", "{{seatB}}"]
+}
+
+###
+@bookingId = {{holdSeats.response.body.bookingId}}
+
+# Create a payment intent for the held booking; expect 200 with intentId, clientSecret, amount, currency VND, and status Unpaid.
+# @name createPayment
+POST {{baseUrl}}/api/bookings/{{bookingId}}/payment
+Authorization: Bearer {{token}}
+
+###
+@intentId = {{createPayment.response.body.intentId}}
+@clientSecret = {{createPayment.response.body.clientSecret}}
+
+# Request payment again; expect 200 with the same intentId and no second intent.
+POST {{baseUrl}}/api/bookings/{{bookingId}}/payment
+Authorization: Bearer {{token}}
+
+###
+# To pay in test mode without a browser, run this in a terminal:
+#   stripe payment_intents confirm <pi_id> --payment-method pm_card_visa
+# Use the pi_... part of clientSecret before "_secret_" as <pi_id>.
+# The Stripe CLI forwards payment_intent.succeeded to the API, which processes the webhook.
+
+###
+# Read the booking after the webhook; expect 200 with status Paid and payment.status Captured.
+GET {{baseUrl}}/api/bookings/{{bookingId}}
+Authorization: Bearer {{token}}
+
+###
+# List the booking's tickets; expect 200 with one ticket per held seat (two tickets).
+GET {{baseUrl}}/api/bookings/{{bookingId}}/tickets
+Authorization: Bearer {{token}}
+
+###
+# A forged webhook signature must be rejected; expect 400.
+POST {{baseUrl}}/api/webhooks/stripe
+Stripe-Signature: t=1,v1=bad
+Content-Type: application/json
+
+{
+  "id": "evt_fake",
+  "type": "payment_intent.succeeded",
+  "data": {
+    "object": {
+      "id": "{{intentId}}"
+    }
+  }
+}
+
+###
+# Register a second Customer; expect 201 (change the email if it is already registered).
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{otherEmail}}",
+  "password": "{{otherPassword}}"
+}
+
+###
+# Log in as the second Customer; expect 200 with accessToken.
+# @name otherCustomerLogin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{otherEmail}}",
+  "password": "{{otherPassword}}"
+}
+
+###
+@otherCustomerToken = {{otherCustomerLogin.response.body.accessToken}}
+
+# Another Customer cannot read the first Customer's tickets; expect 404 BOOKING_NOT_FOUND.
+GET {{baseUrl}}/api/bookings/{{bookingId}}/tickets
+Authorization: Bearer {{otherCustomerToken}}
+
+###
+# Another Customer cannot create a payment for the booking; expect 404 BOOKING_NOT_FOUND.
+POST {{baseUrl}}/api/bookings/{{bookingId}}/payment
+Authorization: Bearer {{otherCustomerToken}}

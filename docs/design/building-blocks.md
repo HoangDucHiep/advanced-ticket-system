@@ -179,6 +179,7 @@ Phần này chốt **cơ chế** để mọi lỗi ra đúng shape đó.
 | `NotFound` | `404` | `USER_NOT_FOUND`, `MOVIE_NOT_FOUND` |
 | `Conflict` | `409` | `EMAIL_TAKEN`, `SEATS_UNAVAILABLE` |
 | `BusinessRule` | `422` | `CANNOT_CHANGE_OWN_ROLE`, `BOOKING_TOO_LARGE` |
+| `ProviderUnavailable` | `502` | `PAYMENT_PROVIDER_UNAVAILABLE` — nhà cung cấp bên ngoài (Stripe) lỗi; gọi lại an toàn |
 
 `429` (rate limiter) và `503` (admission control) **không** đi qua `Result` — chúng do middleware sinh
 ra trước khi vào controller. `OnRejected` của chúng gọi cùng `IProblemDetailsService` để ra cùng shape
@@ -453,7 +454,23 @@ limiter, cache) đã hiểu `TimeProvider`.
 
 Mỗi nhóm cấu hình là một class `sealed` có hằng `SectionName` và DataAnnotations (`[Required]`,
 `[MinLength]` cho khoá ký); đăng ký bằng Options pattern với `BindConfiguration`, `ValidateDataAnnotations`
-và `ValidateOnStart`. Secret vẫn đến từ `user-secrets` / biến môi trường, không vào `appsettings.json`.
+và `ValidateOnStart`. Secret không bao giờ vào `appsettings.json`.
+
+**Nguồn secret ở máy dev: một file `.env` ở gốc repo.** Cùng file Docker Compose đã đọc; `.env.example` (có
+commit) liệt kê mọi khoá với giá trị giả. Host gắn file này vào cấu hình **chỉ ở Development** (`AddDotEnvFile`,
+`Shared.Infrastructure/Configuration/`): khoá theo quy ước biến môi trường của .NET (`Stripe__SecretKey` ⇒
+`Stripe:SecretKey`), tìm file bằng cách đi ngược lên từ content root. Thứ tự ưu tiên: `appsettings` < user-secrets <
+`.env` < biến môi trường < tham số dòng lệnh — biến môi trường thật (CI, ghi đè một lần) vẫn thắng. Production
+không đọc file: secret đến từ môi trường của container. Test host gỡ nguồn `.env` và user-secrets khỏi cấu hình để
+test không phụ thuộc máy; riêng khoá Stripe test (`Stripe__SecretKey`, phải bắt đầu bằng `sk_test_`) được test đọc
+từ biến môi trường hoặc `.env` để bật các test gọi Stripe thật.
+
+**Vì sao `.env`:** một chỗ duy nhất để xem và sửa mọi secret dev; Compose và API dùng chung nên mật khẩu Postgres
+không phải khai hai nơi khác định dạng; người mới chỉ cần chép `.env.example`.
+**Không chọn user-secrets làm nguồn chính:** nằm ngoài repo trong thư mục profile, mỗi khoá một lệnh, không có danh
+sách khoá cần đặt — đã gây "thiếu khoá mà không biết thiếu gì". Vẫn đọc được (ưu tiên thấp hơn `.env`) để máy cũ
+không gãy. **Không chọn package DotNetEnv:** nạp vào biến môi trường của cả process và không phân biệt môi trường;
+loader tự viết chỉ vài chục dòng, gắn đúng vị trí trong chuỗi nguồn cấu hình và gỡ được trong test.
 
 **Vì sao:** cấu hình sai ⇒ app **không khởi động** (fail fast), thay vì request đầu tiên trả 500.
 **Không chọn:** đọc `configuration["Jwt:Key"]` rải rác — không kiểm, không có kiểu, khó tìm.
@@ -556,7 +573,7 @@ domain event không đổi.
 | Quy ước tên | Tên bảng / cột **snake_case** (package `EFCore.NamingConventions`) | Khớp [`data-model.md`](data-model.md) mà không phải `ToTable` / `HasColumnName` từng chỗ |
 | Quy ước kiểu | `DateTimeOffset` ⇒ `timestamptz`; enum ⇒ `text`; mọi `IEntityId` có converter tự động | Khớp B9, C-07 |
 | Migration | Mỗi module một bộ migration ở `Infrastructure/Migrations`, bảng lịch sử migration nằm trong schema của module | Mỗi module đăng ký một `IModuleMigration` (`AddModuleMigration<TContext>(schema)`). Môi trường thật: lệnh `migrate` của host (`dotnet TicketSystem.Api.dll migrate`; trên máy chủ là service `migrate` của compose, profile `tools`, `deploy.sh` chạy trước khi bật bản mới). Development và test: cờ `Database:MigrateOnStartup` bật một hosted service áp migration **trước** khi host nhận request. Migration đầu tiên của mỗi schema tạo schema; extension `btree_gist` khai báo trong migration (Testcontainers không chạy init script) |
-| Seed dữ liệu dev | Mỗi module có thể đăng ký một `IModuleSeeder` idempotent; lệnh `seed` của host chạy tất cả, **từ chối** ở Production; mật khẩu seed đọc từ cấu hình (`Seed:Password`, user-secrets), không nằm trong repo | Seed không tự chạy khi khởi động: tài khoản dev không tự xuất hiện ở nơi không mong muốn |
+| Seed dữ liệu dev | Mỗi module có thể đăng ký một `IModuleSeeder` idempotent; lệnh `seed` của host chạy tất cả, **từ chối** ở Production; mật khẩu seed đọc từ cấu hình (`Seed:Password`, `.env` ở máy dev — B11), không nằm trong repo | Seed không tự chạy khi khởi động: tài khoản dev không tự xuất hiện ở nơi không mong muốn |
 | SQL tay | Class SQL của module dùng `Connection` / `Transaction` của `IUnitOfWork` qua Dapper | Không tự mở connection (C-04) |
 | Dapper type handler | Một chỗ đăng ký cho `IEntityId` và `DateTimeOffset` | Đăng ký một lần ở khởi động |
 | Outbox | Chỉ khai báo **cấu hình bảng** dùng chung (shape ở `data-model.md`) cho từng schema | Hiện thực writer + dispatcher ở ticket outbox |
@@ -743,7 +760,7 @@ chỉ phụ thuộc ngoài chậm).
 | Format | CI chạy `dotnet format --verify-no-changes`; không đạt ⇒ đỏ. `.editorconfig` đặt `insert_final_newline = true` cho khớp đa số file hiện có |
 | Test report | CI xuất báo cáo test (trx) và coverage (coverlet, Cobertura), upload artifact `test-results` giữ 14 ngày; coverage chỉ để xem, không chặn |
 | Môi trường dev | Compose có thêm Mailpit (SMTP `1025`, giao diện `8025`) — đã đóng câu hỏi mở về email |
-| Hướng dẫn chạy | `backend/README.md` (compose, user-secrets, migrate, test) + thư mục `backend/http/` chứa file `.http` mẫu |
+| Hướng dẫn chạy | `backend/README.md` (compose, `.env`, migrate, test) + thư mục `backend/http/` chứa file `.http` mẫu |
 | Script | `scripts/` (PowerShell + sh): dựng môi trường, reset DB, chạy test concurrency |
 
 **Luật đã tắt có lý do** (ghi cạnh luật trong `.editorconfig`):

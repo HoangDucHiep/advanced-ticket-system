@@ -27,6 +27,13 @@ public interface ISeatInventory
         Guid holdId,
         DateTimeOffset heldUntil,
         CancellationToken ct);
+
+    /// <summary>
+    /// Payment succeeded (concurrency.md #7, step 3a): every seat <c>Held</c> by <paramref name="holdId"/> becomes
+    /// <c>Sold</c>, its hold cleared and its version bumped. Only seats held by exactly that hold change, so a seat
+    /// taken over by another booking is never sold (R3). Returns the ids of the seats sold, in ascending order.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> SellAsync(Guid holdId, CancellationToken ct);
 }
 
 /// <summary>A seat of a showtime as Booking needs it to build a booking line.</summary>
