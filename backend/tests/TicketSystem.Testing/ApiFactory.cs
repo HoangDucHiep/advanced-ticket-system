@@ -34,6 +34,7 @@ public class ApiFactory : WebApplicationFactory<Program>
     private readonly string _postgres;
     private readonly string _redis;
     private readonly List<Assembly> _applicationParts = [];
+    private readonly List<Action<IServiceCollection>> _serviceOverrides = [];
     private bool _sampleModule;
 
     /// <summary>Initializes a host that uses the containers of <paramref name="containers"/>.</summary>
@@ -100,6 +101,17 @@ public class ApiFactory : WebApplicationFactory<Program>
     public ApiFactory WithSampleModule()
     {
         _sampleModule = true;
+        return this;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="configure"/> inside <c>ConfigureTestServices</c>, after every other replacement, so a test can
+    /// put a service of its own (for example a wrong implementation, a negative control) over the production one.
+    /// </summary>
+    public ApiFactory WithServices(Action<IServiceCollection> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        _serviceOverrides.Add(configure);
         return this;
     }
 
@@ -171,6 +183,11 @@ public class ApiFactory : WebApplicationFactory<Program>
             {
                 services.AddSampleModule();
                 mvc.AddApplicationPart(typeof(SampleModules).Assembly);
+            }
+
+            foreach (var configure in _serviceOverrides)
+            {
+                configure(services);
             }
         });
     }

@@ -1,0 +1,176 @@
+# Manual seat-hold walkthrough (M1-04). Before running it, from the repository root:
+#   1. scripts/dev-seed.ps1 (or bash scripts/dev-seed.sh): migrates, then seeds accounts and demo showtimes, then exits.
+#   2. dotnet run --project backend/src/Host/TicketSystem.Api
+# @password is the user-secret Seed:Password you set for the seed.
+@baseUrl = http://localhost:5142
+@password = change-me
+@movieId = fill-in-movie-uuid
+@showtimeId = fill-in-on-sale-showtime-uuid
+@seatA = fill-in-seat-uuid-A
+@seatB = fill-in-seat-uuid-B
+@seatC = fill-in-seat-uuid-C
+@seatD = fill-in-seat-uuid-D
+@seatE = fill-in-seat-uuid-E
+@seatF = fill-in-seat-uuid-F
+@seatG = fill-in-seat-uuid-G
+@unknownSeat = {{$guid}}
+@otherEmail = second-customer@ticket.local
+@otherPassword = change-me-2
+
+# Log in as the seeded Customer; expect 200 with accessToken.
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "customer@ticket.local",
+  "password": "{{password}}"
+}
+
+###
+@token = {{login.response.body.accessToken}}
+
+# Find a movie with an OnSale showtime; expect 200.
+GET {{baseUrl}}/api/movies
+
+###
+
+# Find an OnSale showtime id for the selected movie; expect 200.
+GET {{baseUrl}}/api/movies/{{movieId}}/showtimes
+
+###
+
+# Pick available seat ids from this showtime's seat map; expect 200.
+GET {{baseUrl}}/api/showtimes/{{showtimeId}}/seats
+
+###
+
+# Hold seats A and B; expect 201, bookingId, expiresAt about 15 minutes away, and server-priced lines.
+# @name holdSeats
+POST {{baseUrl}}/api/showtimes/{{showtimeId}}/bookings
+Authorization: Bearer {{token}}
+Idempotency-Key: {{$guid}}
+Content-Type: application/json
+
+{
+  "seatIds": ["{{seatA}}", "{{seatB}}"]
+}
+
+###
+@bookingId = {{holdSeats.response.body.bookingId}}
+
+# Try to hold B and C; expect 409 SEATS_UNAVAILABLE with unavailableSeatIds containing seatB.
+# The request is all-or-nothing, so check the seat map to confirm seatC remains available.
+POST {{baseUrl}}/api/showtimes/{{showtimeId}}/bookings
+Authorization: Bearer {{token}}
+Idempotency-Key: {{$guid}}
+Content-Type: application/json
+
+{
+  "seatIds": ["{{seatB}}", "{{seatC}}"]
+}
+
+###
+
+# Omit the required idempotency key; expect 400 IDEMPOTENCY_KEY_REQUIRED.
+POST {{baseUrl}}/api/showtimes/{{showtimeId}}/bookings
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "seatIds": ["{{seatC}}"]
+}
+
+###
+
+# Request seven seats; expect 422 BOOKING_TOO_LARGE with maxSeats: 6 and requestedWeight.
+# A Couple seat has weight 2, so requestedWeight can exceed the number of ids.
+POST {{baseUrl}}/api/showtimes/{{showtimeId}}/bookings
+Authorization: Bearer {{token}}
+Idempotency-Key: {{$guid}}
+Content-Type: application/json
+
+{
+  "seatIds": [
+    "{{seatA}}",
+    "{{seatB}}",
+    "{{seatC}}",
+    "{{seatD}}",
+    "{{seatE}}",
+    "{{seatF}}",
+    "{{seatG}}"
+  ]
+}
+
+###
+
+# Use a UUID that is not a seat in this showtime; expect 422 INVALID_SEATS.
+POST {{baseUrl}}/api/showtimes/{{showtimeId}}/bookings
+Authorization: Bearer {{token}}
+Idempotency-Key: {{$guid}}
+Content-Type: application/json
+
+{
+  "seatIds": ["{{unknownSeat}}"]
+}
+
+###
+
+# List the signed-in Customer's bookings; expect 200 with the new booking.
+GET {{baseUrl}}/api/bookings
+Authorization: Bearer {{token}}
+
+###
+
+# Read the held booking; expect 200 with its lines and expiry.
+GET {{baseUrl}}/api/bookings/{{bookingId}}
+Authorization: Bearer {{token}}
+
+###
+
+# Log in as the seeded manager; expect 200 with accessToken.
+# @name managerLogin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "manager@ticket.local",
+  "password": "{{password}}"
+}
+
+###
+@managerToken = {{managerLogin.response.body.accessToken}}
+
+# A manager is not a Customer: the Customer policy answers 403 before the booking is looked up. The 404 rule is tested below with a second Customer.
+GET {{baseUrl}}/api/bookings/{{bookingId}}
+Authorization: Bearer {{managerToken}}
+
+###
+
+# For the 404 ownership check, register a second Customer (change the email if already registered); expect 201.
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{otherEmail}}",
+  "password": "{{otherPassword}}"
+}
+
+###
+
+# Log in as the second Customer; expect 200 with accessToken.
+# @name otherCustomerLogin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{otherEmail}}",
+  "password": "{{otherPassword}}"
+}
+
+###
+@otherCustomerToken = {{otherCustomerLogin.response.body.accessToken}}
+
+# Another Customer cannot read the booking; expect 404 BOOKING_NOT_FOUND.
+GET {{baseUrl}}/api/bookings/{{bookingId}}
+Authorization: Bearer {{otherCustomerToken}}

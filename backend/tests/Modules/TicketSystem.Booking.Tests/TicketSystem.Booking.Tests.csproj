@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Modules\Booking\TicketSystem.Booking\TicketSystem.Booking.csproj" />
+    <ProjectReference Include="..\..\..\src\Modules\Booking\TicketSystem.Booking.Contracts\TicketSystem.Booking.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\src\Modules\Inventory\TicketSystem.Inventory.Contracts\TicketSystem.Inventory.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\src\Modules\Scheduling\TicketSystem.Scheduling.Contracts\TicketSystem.Scheduling.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\src\Modules\IdentityAccess\TicketSystem.IdentityAccess.Contracts\TicketSystem.IdentityAccess.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\src\Shared\TicketSystem.Shared.Abstractions\TicketSystem.Shared.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>
