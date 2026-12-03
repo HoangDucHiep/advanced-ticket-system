@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Reflection.Emit;
 
 using Microsoft.AspNetCore.Mvc;
 
@@ -136,6 +137,131 @@ public static class ArchitectureRules
 
         return violations.Distinct().ToList();
     }
+
+    private static readonly string[] ForbiddenInApplication =
+        ["Microsoft.EntityFrameworkCore", "TicketSystem.Shared.Infrastructure"];
+
+    /// <summary>
+    /// A type in an <c>Application</c> namespace must not use the module's own <c>Infrastructure</c> namespace, EF Core or
+    /// <c>Shared.Infrastructure</c>, neither in a signature nor in a method body (B8). Pass compiler-generated types too:
+    /// the body of an <c>async</c> handler lives in a generated state machine.
+    /// </summary>
+    public static IReadOnlyList<string> ApplicationReferencesInfrastructure(IEnumerable<Type> types) =>
+        LayerReferences(types, "Application", ForbiddenInApplication);
+
+    /// <summary>A type in an <c>Api</c> namespace must not use the module's own <c>Infrastructure</c> namespace (B8).</summary>
+    public static IReadOnlyList<string> ApiReferencesInfrastructure(IEnumerable<Type> types) =>
+        LayerReferences(types, "Api", []);
+
+    private static List<string> LayerReferences(IEnumerable<Type> types, string layer, string[] alsoForbidden) =>
+        types
+            .Select(type => (Type: type, Root: ModuleRootOf(type, layer)))
+            .Where(item => item.Root is not null)
+            .SelectMany(item => UsedTypes(item.Type)
+                .Where(used => IsInNamespace(used, item.Root + ".Infrastructure")
+                               || alsoForbidden.Any(prefix => IsInNamespace(used, prefix)))
+                .Select(used => $"{item.Type.FullName} references {used.FullName}"))
+            .Distinct()
+            .ToList();
+
+    /// <summary>The namespace before the first <paramref name="layer"/> segment, or null when the type is not in that layer.</summary>
+    private static string? ModuleRootOf(Type type, string layer)
+    {
+        var segments = type.Namespace?.Split('.') ?? [];
+        var index = Array.IndexOf(segments, layer);
+        return index <= 0 ? null : string.Join('.', segments.Take(index));
+    }
+
+    private static IEnumerable<Type> UsedTypes(Type type) => SignatureTypes(type).Concat(BodyTypes(type));
+
+    private static readonly Dictionary<short, OpCode> OpCodeTable =
+        typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Select(field => (OpCode)field.GetValue(null)!)
+            .ToDictionary(opCode => opCode.Value);
+
+    /// <summary>
+    /// Types named by the instructions of every method body of a type: called methods and their declaring types,
+    /// fields, casts, <c>newobj</c>. This is what catches a static call such as <c>SomeSql.Run(...)</c>, which no
+    /// signature mentions.
+    /// </summary>
+    private static IEnumerable<Type> BodyTypes(Type type)
+    {
+        var found = new List<Type>();
+        foreach (var method in type.GetMethods(AllDeclared).Cast<MethodBase>().Concat(type.GetConstructors(AllDeclared)))
+        {
+            var il = method.GetMethodBody()?.GetILAsByteArray();
+            if (il is null)
+            {
+                continue;
+            }
+
+            var typeArguments = type.IsGenericType ? type.GetGenericArguments() : null;
+            var methodArguments = method.IsGenericMethod ? method.GetGenericArguments() : null;
+            for (var i = 0; i < il.Length;)
+            {
+                var code = il[i++];
+                var opCode = OpCodeTable[code == 0xFE ? (short)(0xFE00 | il[i++]) : code];
+                switch (opCode.OperandType)
+                {
+                    case OperandType.InlineMethod or OperandType.InlineField or OperandType.InlineType or OperandType.InlineTok:
+                        found.AddRange(MemberTypes(
+                            method.Module.ResolveMember(BitConverter.ToInt32(il, i), typeArguments, methodArguments)));
+                        i += 4;
+                        break;
+                    case OperandType.InlineNone:
+                        break;
+                    case OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar:
+                        i += 1;
+                        break;
+                    case OperandType.InlineVar:
+                        i += 2;
+                        break;
+                    case OperandType.InlineI8 or OperandType.InlineR:
+                        i += 8;
+                        break;
+                    case OperandType.InlineSwitch:
+                        i += 4 + (4 * BitConverter.ToInt32(il, i));
+                        break;
+                    default:
+                        i += 4;
+                        break;
+                }
+            }
+        }
+
+        return found.Where(t => t != type);
+    }
+
+    private static IEnumerable<Type> MemberTypes(MemberInfo? member) => member switch
+    {
+        Type type => Flatten(type),
+        FieldInfo field => Flatten(field.FieldType).Concat(field.DeclaringType is null ? [] : Flatten(field.DeclaringType)),
+        MethodInfo method => (method.DeclaringType is null ? [] : Flatten(method.DeclaringType))
+            .Concat(Flatten(method.ReturnType))
+            .Concat(method.GetParameters().SelectMany(p => Flatten(p.ParameterType)))
+            .Concat(method.IsGenericMethod ? method.GetGenericArguments().SelectMany(Flatten) : []),
+        MethodBase constructor => constructor.DeclaringType is null ? [] : Flatten(constructor.DeclaringType),
+        _ => [],
+    };
+
+    /// <summary>
+    /// A source file declares the namespace its folder implies: the project's root namespace plus the folders below it.
+    /// Each item is a path relative to the project folder (forward slashes) and the namespace the file declares.
+    /// <c>Infrastructure/Migrations</c> is scaffolded by <c>dotnet ef</c> and exempt.
+    /// </summary>
+    public static IReadOnlyList<string> NamespaceFolderMismatches(
+        string rootNamespace, IEnumerable<(string RelativePath, string? Namespace)> files) =>
+        files
+            .Where(file => !file.RelativePath.StartsWith("Infrastructure/Migrations/", StringComparison.Ordinal))
+            .Select(file =>
+            {
+                var folders = file.RelativePath.Split('/')[..^1];
+                var expected = string.Join('.', folders.Prepend(rootNamespace));
+                return (file.RelativePath, Expected: expected, file.Namespace);
+            })
+            .Where(file => file.Namespace != file.Expected)
+            .Select(file => $"{file.RelativePath} declares namespace {file.Namespace ?? "(none)"} but its folder implies {file.Expected}")
+            .ToList();
 
     private static bool IsInitOnly(MethodInfo setter) =>
         setter.ReturnParameter.GetRequiredCustomModifiers()

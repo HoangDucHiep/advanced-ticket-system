@@ -28,6 +28,177 @@ Migrations: EF Core, mỗi module một lịch sử (`<schema>.__ef_migrations_h
 
 ---
 
+## Sơ đồ quan hệ (ERD)
+
+Nét liền (`--`) là **khoá ngoại thật trong cùng schema**; nét đứt (`..`) là **tham chiếu chéo schema bằng `uuid` (không FK)**, nhất quán nhờ chạy chung transaction hoặc event. Mỗi bảng có tiền tố `<schema>_`.
+
+```mermaid
+erDiagram
+    identity_users {
+        uuid id PK
+        text email UK
+        text role
+        int role_version
+    }
+    identity_role_changes {
+        bigint id PK
+        uuid user_id FK
+        text from_role
+        text to_role
+        uuid changed_by
+    }
+    identity_refresh_tokens {
+        uuid id PK
+        uuid user_id FK
+        uuid family_id
+        bytea token_hash UK
+    }
+
+    scheduling_movies {
+        uuid id PK
+        text title
+        int duration_minutes
+    }
+    scheduling_rooms {
+        uuid id PK
+        uuid owner_id
+        text name
+    }
+    scheduling_room_seats {
+        uuid id PK
+        uuid room_id FK
+        text row_label
+        int seat_number
+        text seat_type
+    }
+    scheduling_showtimes {
+        uuid id PK
+        uuid movie_id FK
+        uuid room_id FK
+        uuid owner_id
+        timestamptz starts_at
+        timestamptz ends_at
+        text status
+    }
+    scheduling_ticket_prices {
+        uuid showtime_id PK,FK
+        text seat_type PK
+        bigint amount
+    }
+
+    inventory_showtime_seats {
+        uuid id PK
+        uuid showtime_id
+        uuid room_seat_id
+        text status
+        uuid hold_id
+        timestamptz held_until
+        bigint version
+    }
+
+    booking_bookings {
+        uuid id PK
+        uuid customer_id
+        uuid showtime_id
+        text status
+        timestamptz expires_at
+        bigint total_amount
+    }
+    booking_booking_lines {
+        uuid booking_id PK,FK
+        uuid showtime_seat_id PK
+        text seat_type
+        smallint seat_weight
+        bigint price
+    }
+    booking_booking_history {
+        bigint id PK
+        uuid booking_id FK
+        text from_status
+        text to_status
+    }
+    booking_idempotency_records {
+        uuid customer_id PK
+        text idempotency_key PK
+        int response_status
+    }
+
+    payment_payment_intents {
+        uuid id PK
+        uuid booking_id UK
+        bigint amount
+        text status
+        text stripe_payment_intent_id UK
+    }
+    payment_payment_events {
+        bigint id PK
+        text stripe_event_id UK
+        uuid intent_id
+        text type
+    }
+    payment_refunds {
+        uuid id PK
+        uuid intent_id FK,UK
+        bigint amount
+        text stripe_refund_id
+    }
+
+    ticketing_tickets {
+        uuid id PK
+        uuid booking_id
+        uuid customer_id
+        uuid showtime_id
+        uuid showtime_seat_id UK
+        text seat_label
+    }
+    ticketing_check_ins {
+        uuid ticket_id PK,FK
+        uuid showtime_id
+        uuid scanned_by
+        timestamptz checked_in_at
+    }
+    ticketing_gate_assignments {
+        uuid showtime_id PK
+        uuid staff_id PK
+        uuid assigned_by
+    }
+
+    identity_users ||--o{ identity_role_changes : "has"
+    identity_users ||--o{ identity_refresh_tokens : "has"
+
+    scheduling_rooms ||--o{ scheduling_room_seats : "contains"
+    scheduling_movies ||--o{ scheduling_showtimes : "scheduled in"
+    scheduling_rooms ||--o{ scheduling_showtimes : "hosts"
+    scheduling_showtimes ||--|{ scheduling_ticket_prices : "priced by"
+
+    booking_bookings ||--|{ booking_booking_lines : "has"
+    booking_bookings ||--o{ booking_booking_history : "logs"
+
+    payment_payment_intents ||--o| payment_refunds : "refunded by"
+    payment_payment_intents |o..o{ payment_payment_events : "intent_id"
+
+    ticketing_tickets ||--o| ticketing_check_ins : "checked in"
+
+    identity_users ||..o{ scheduling_rooms : "owner_id"
+    identity_users ||..o{ booking_bookings : "customer_id"
+    identity_users ||..o{ ticketing_gate_assignments : "staff_id"
+
+    scheduling_showtimes ||..o{ inventory_showtime_seats : "showtime_id"
+    scheduling_room_seats ||..o{ inventory_showtime_seats : "room_seat_id"
+    scheduling_showtimes ||..o{ booking_bookings : "showtime_id"
+    scheduling_showtimes ||..o{ ticketing_gate_assignments : "showtime_id"
+
+    booking_bookings |o..o{ inventory_showtime_seats : "hold_id"
+    inventory_showtime_seats ||..o{ booking_booking_lines : "showtime_seat_id"
+    booking_bookings ||..o| payment_payment_intents : "booking_id"
+    booking_bookings ||..o{ ticketing_tickets : "booking_id"
+    inventory_showtime_seats ||..o| ticketing_tickets : "showtime_seat_id"
+```
+
+*(Ngoài các bảng nghiệp vụ trên, `inventory`, `booking`, `payment` mỗi schema có thêm bảng `outbox_messages`, và `payment` có thêm `webhook_failures` — xem chi tiết ở bên dưới).*
+
+---
+
 ## Schema `scheduling`
 
 ### `scheduling.movies`
@@ -95,6 +266,15 @@ Index: `UNIQUE` trên (tiền tố `room_id`) phục vụ "sơ đồ của phòn
 `showtimes` có FK tới phòng đó ⇒ không thể đồng thời "sửa sơ đồ" và "tạo suất" trên cùng phòng.
 Không cần bảng khoá riêng.
 
+**Tạo / sửa suất cũng khoá dòng phòng `FOR UPDATE`** (đọc phòng kèm ghế, trong transaction của lệnh):
+
+| Vì sao | Chi tiết |
+|---|---|
+| Tránh deadlock | Hai lệnh tạo suất trùng giờ cùng chèn vào exclusion constraint thì chờ nhau; với khoá yếu hơn (`FOR SHARE`), Postgres phát hiện deadlock và huỷ một bên với `40P01` (thành `500`) thay vì `23P01` (`409 SHOWTIME_OVERLAP`). Khoá `FOR UPDATE` xếp hàng các lệnh tạo suất của **cùng một phòng** |
+| Đọc nhất quán | Kiểm đủ giá theo loại ghế và bản ghế gửi sang `Inventory` dựa trên sơ đồ đã khoá, không lệch với một lệnh sửa sơ đồ chạy cùng lúc |
+
+Exclusion constraint **vẫn là bảo đảm** chống chồng giờ: khoá chỉ xếp hàng, constraint mới chặn. Vì vậy test "chỉ kiểm ở code" phải đi thẳng vào DB (chèn hai suất bằng SQL), không đi qua HTTP.
+
 ### `scheduling.showtimes`
 
 **Invariant**: một phòng không có hai suất chồng nhau, tính cả đệm 15 phút (`INV-07`, `BR-20`);
@@ -125,7 +305,7 @@ dùng index `gist`:
 |---|---|
 | Kiểu | `EXCLUDE USING gist` |
 | Phần tử 1 | `room_id` so bằng (`=`) |
-| Phần tử 2 | `tstzrange(starts_at, ends_at + 15 phút, '[)')` — nửa mở, đệm 15 phút cộng vào cuối — so giao nhau (`&&`) |
+| Phần tử 2 | `scheduling.showtime_busy_range(starts_at, ends_at)` = `tstzrange(starts_at, ends_at + 15 phút, '[)')` — nửa mở, đệm 15 phút cộng vào cuối — so giao nhau (`&&`). Bọc trong một hàm SQL `IMMUTABLE` vì Postgres từ chối biểu thức index có `timestamptz + interval` trực tiếp (`42P17`: hàm trong index phải `IMMUTABLE`) |
 | Điều kiện (`WHERE`) | `status <> 'Cancelled'` |
 
 **Vì sao SQL tay:** EF Core không biểu diễn được exclusion constraint. **Vì sao ở DB, không ở ứng

@@ -26,7 +26,7 @@ backtick là thuật ngữ, không phải code.
 | B5 | Validation hai tầng: cú pháp ở request DTO (400), luật nghiệp vụ trong domain (409/422) | module |
 | B6 | Handler hiện thực `ICommandHandler` / `IQueryHandler`; quét assembly để đăng ký; một decorator log + trace; **không** mediator | `Shared.Abstractions/Application/`, module `Application/` |
 | B7 | Handler điều khiển transaction **tường minh** (`BeginAsync` / `CommitAsync`) | module `Application/` |
-| B8 | Repository chỉ cho `AggregateRoot`, phía ghi EF Core; phía đọc chiếu thẳng ra DTO | module |
+| B8 | Repository chỉ cho `AggregateRoot`, phía ghi EF Core; phía đọc là query handler dùng Dapper chiếu thẳng ra DTO; SQL tay nằm sau port. Bốn tầng trong module giữ luật phụ thuộc của clean architecture dù chỉ là folder | module |
 | B9 | Domain primitives có base class: `Entity<TId>`, `AggregateRoot<TId>`, `ValueObject`, typed id | `Shared.Abstractions/Domain/` |
 | B10 | `TimeProvider` (built-in), không có `IClock` tự viết | DI ở host |
 | B11 | Options pattern + `ValidateOnStart` cho mọi cấu hình | module / host |
@@ -314,8 +314,8 @@ không commit thì rollback — với transaction chỉ đọc, rollback và com
 | Loại thao tác | Dùng | Ví dụ |
 |---|---|---|
 | Ghi aggregate ít tranh chấp (EF Core — D7) | **Repository** theo aggregate root | `IUserRepository`: lấy theo id, lấy theo email, thêm |
-| Đọc ra DTO | **Query handler** dùng thẳng `DbContext` (`AsNoTracking` + `Select`) hoặc Dapper | lấy người dùng hiện tại, liệt kê người dùng |
-| Hot path tranh chấp (D7) | **Class SQL tay** đặt tên theo việc, không gọi là repository | `SeatHoldSql`, `QuotaLock` |
+| Đọc ra DTO | **Query handler** ở `Application/`, Dapper trên `IUnitOfWork.Connection` / `Transaction`, SQL tay kèm comment vì sao (C-20). Không `DbContext` | lấy người dùng hiện tại, liệt kê phòng của tôi |
+| SQL tay phía ghi, hot path tranh chấp (D7) | **Port SQL** đặt tên theo việc, không gọi là repository: interface ở `Application/Abstractions/`, hiện thực `internal sealed` ở `Infrastructure/Sql/`, nhận `IUnitOfWork` để chạy trong transaction của handler | `IShowtimeSeatSql` (sinh / xoá ghế suất chiếu); giữ ghế, quota ở các ticket sau |
 
 Luật của repository:
 
@@ -343,6 +343,42 @@ Luật của repository:
 - *Bỏ hẳn repository, handler dùng thẳng `DbContext`*: chạy được, nhưng ranh giới aggregate chỉ còn là
   kỷ luật, và mẫu dịch `23505` lặp ở mọi handler.
 - *Specification pattern*: thêm một tầng trừu tượng cho truy vấn mà tên method nghiệp vụ đã đủ.
+
+### Luật phụ thuộc giữa các tầng trong module
+
+Mỗi module là **một** project; `Domain/`, `Application/`, `Infrastructure/`, `Api/` chỉ là folder (và namespace),
+nhưng vẫn giữ luật phụ thuộc của clean architecture. Compiler không chặn được vì cùng assembly, nên arch test
+chặn (B18).
+
+| Tầng | Được dùng | Không được dùng |
+|---|---|---|
+| `Domain/` | chính nó, `Shared.Abstractions` | mọi tầng khác; EF Core, ASP.NET Core, Npgsql, Dapper |
+| `Application/` | `Domain/`, `Shared.Abstractions` (gồm `IUnitOfWork`), `.Contracts` của module khác, Dapper cho phía đọc | `Infrastructure/` của module; EF Core; `Shared.Infrastructure` |
+| `Infrastructure/` | `Application/` (hiện thực port), `Domain/`, EF Core, Npgsql, Dapper | `Api/` |
+| `Api/` | `Application/` (command, query, DTO), `Shared.Infrastructure.Web` | `Infrastructure/` của module: cần dữ liệu thì đi qua handler |
+| `<Module>Module.cs` | mọi tầng | không có: đây là composition root, nơi duy nhất nối port với hiện thực |
+
+**Vì sao chọn:**
+
+- **Application là trung tâm, Infrastructure là chi tiết.** Đổi cách lưu (EF sang SQL tay, thêm cache) chỉ đụng
+  `Infrastructure/` và `<Module>Module.cs`; handler giữ nguyên.
+- **Đọc bằng Dapper ngay trong handler**: phía đọc không có aggregate để bảo vệ, câu SQL chính là truy vấn. Dapper
+  chỉ là extension method trên `DbConnection` mà `IUnitOfWork` đã cấp, nên Application không kéo EF Core hay
+  `DbContext` vào.
+- **Port cho SQL phía ghi**: câu lệnh ghi phụ thuộc chi tiết bảng và khoá; đặt sau interface thì handler chỉ nói
+  "sinh ghế cho suất này", còn cách làm nằm ở `Infrastructure/Sql/`.
+- **Arch test đọc IL**, nên bắt cả chữ ký lẫn thân method (gọi static class của Infrastructure cũng bị bắt).
+
+**Không chọn:**
+
+- *Tách mỗi tầng thành một project*: compiler tự chặn, nhưng số project nhân bốn (6 module ⇒ 24 project + Contracts),
+  build chậm, và `internal` không còn giấu được gì giữa các tầng. Arch test cho cùng bảo đảm với chi phí thấp hơn.
+- *Một port `IXxxQueries` cho mỗi truy vấn đọc*: handler chỉ chuyển tiếp sang port (middle man), câu SQL nằm xa nơi
+  dùng; không thêm bảo đảm nào so với Dapper trong handler.
+- *Đặt query handler trong `Infrastructure/`*: handler là use case, thuộc Application; để ở Infrastructure thì
+  `Api/` phải gọi vào Infrastructure.
+- *Cho Application dùng `DbContext` ở phía đọc* (cách cũ): nhanh, nhưng Application phụ thuộc EF Core và chi tiết
+  mapping của Infrastructure, đúng thứ luật này cấm.
 
 ---
 
@@ -579,8 +615,8 @@ Phần nào cần biết **tên vai trò** thì nằm trong module `IdentityAcce
 | Hằng `Roles` + `IUserRoleProvider` | `IdentityAccess.Contracts` | Tên bốn vai trò (`Customer`, `TheaterManager`, `GateStaff`, `Administrator`) và hợp đồng hỏi vai trò hiện hành theo user id; trả `null` nếu không có user | Hằng số, không magic string (C-14). Tên policy trùng tên vai trò |
 | `ICurrentUser` (hợp đồng) | `Shared.Abstractions/Application/` | `IsAuthenticated`, `UserId`, `GetRoleAsync(ct)` | Vai trò cần I/O nên là `async`; **không có** `IsInRole` đồng bộ |
 | `CurrentUser`, policy vai trò, `RoleAuthorizationHandler` | `IdentityAccess/Auth/` (`internal`) | Id lấy từ claim `sub`; vai trò hỏi `IUserRoleProvider` **một lần mỗi request**; mỗi vai trò một policy | Không đọc claim `role` ở bất kỳ đâu |
-| `DatabaseUserRoleProvider` | `IdentityAccess/Infrastructure/` | Đọc `identity.users.role` theo id mỗi lần gọi; user không tồn tại ⇒ `null` ⇒ `403` | Dùng `NpgsqlDataSource` + Dapper trên **connection riêng, chỉ đọc**: authorization chạy trước khi handler mở unit of work, và interceptor cấm `DbContext` mở connection ngoài unit of work. Cache Redis theo `role_version` đến ở M2-04 |
-| Phát token | `IdentityAccess/Infrastructure/JwtAccessTokenIssuer` | Ký HS256 bằng **chính** `JwtOptions` mà xác thực dùng; claim `sub` (cùng `jti`, `iat`, `nbf`, `exp`); sống 15 phút theo `TimeProvider` | **Không** có claim `role` |
+| `DatabaseUserRoleProvider` | `IdentityAccess/Infrastructure/Lookups/` | Đọc `identity.users.role` theo id mỗi lần gọi; user không tồn tại ⇒ `null` ⇒ `403` | Dùng `NpgsqlDataSource` + Dapper trên **connection riêng, chỉ đọc**: authorization chạy trước khi handler mở unit of work, và interceptor cấm `DbContext` mở connection ngoài unit of work. Cache Redis theo `role_version` đến ở M2-04 |
+| Phát token | `IdentityAccess/Infrastructure/Security/JwtAccessTokenIssuer` | Ký HS256 bằng **chính** `JwtOptions` mà xác thực dùng; claim `sub` (cùng `jti`, `iat`, `nbf`, `exp`); sống 15 phút theo `TimeProvider` | **Không** có claim `role` |
 | Phát token (login, refresh) | Module `IdentityAccess` | | Không thuộc nền móng |
 
 **Vì sao chọn:**
@@ -677,7 +713,7 @@ chỉ phụ thuộc ngoài chậm).
 |---|---|---|
 | Project `tests/TicketSystem.Testing` | Thư viện (không phải project test) dùng chung: `ContainersFixture` (Postgres + Redis qua Testcontainers, dựng một lần cho mỗi collection; project test khai báo collection một dòng vì xUnit v2 chỉ nhận định nghĩa trong assembly có test); reset dữ liệu giữa test bằng Respawn; `ApiFactory` (`WebApplicationFactory`) cấp connection string từ container + `FakeTimeProvider`; helper tạo access token theo vai trò; helper concurrency (chạy N request qua rào đồng bộ, lặp N vòng, gom kết quả); cờ `Concurrency:UnsafeVariant` (xem "Hạ tầng test concurrency" ở [`concurrency.md`](concurrency.md)) | Container dựng một lần, dữ liệu reset mỗi test |
 | Project test mỗi module | `tests/Modules/TicketSystem.<Module>.Tests/`: unit domain + integration của module | Tạo khi module bắt đầu, theo `tests/Modules/README.md`; `tests/Modules/Directory.Build.props` cấp gói test và reference `TicketSystem.Testing`; `src/Modules/Directory.Build.props` cấp `InternalsVisibleTo` cho assembly tên `<AssemblyName>.Tests` |
-| Arch test mở rộng | Kiểm: `Domain/` không phụ thuộc EF Core / ASP.NET Core / Npgsql / Dapper; chỉ `<Module>Module`, controller, và kiểu nằm trong namespace `.Application` hoặc `.Api` có tên kết thúc bằng `Command` / `Query` / `Request` / `Response` là `public` (controller public không thể dùng kiểu `internal` trong chữ ký, lỗi CS0051); migration do EF sinh được miễn; value object không có setter; repository chỉ cho `AggregateRoot`; `IDomainEvent` không nằm trong `.Contracts`; `IIntegrationEvent` chỉ nằm trong `.Contracts` và không chứa kiểu của `Domain/` | Nằm cùng `TicketSystem.ArchitectureTests` |
+| Arch test mở rộng | Kiểm: `Domain/` không phụ thuộc EF Core / ASP.NET Core / Npgsql / Dapper; `Application/` không dùng `Infrastructure/` của module, EF Core, `Shared.Infrastructure`; `Api/` không dùng `Infrastructure/` của module (luật tầng ở B8, đọc IL nên bắt cả thân method); chỉ `<Module>Module`, controller, và kiểu nằm trong namespace `.Application` hoặc `.Api` có tên kết thúc bằng `Command` / `Query` / `Request` / `Response` là `public` (controller public không thể dùng kiểu `internal` trong chữ ký, lỗi CS0051); migration do EF sinh được miễn; value object không có setter; repository chỉ cho `AggregateRoot`; `IDomainEvent` không nằm trong `.Contracts`; `IIntegrationEvent` chỉ nằm trong `.Contracts` và không chứa kiểu của `Domain/` | Nằm cùng `TicketSystem.ArchitectureTests` |
 
 **Vì sao chọn:**
 
@@ -740,18 +776,23 @@ TicketSystem.IdentityAccess/
       UserErrors.cs           mã lỗi của aggregate (code, title, action)
     RefreshTokens/ ...
   Application/
-    Abstractions/
+    Abstractions/             port: interface mà Infrastructure hiện thực
       IUserRepository.cs
-    UserResponse.cs           DTO trả ra HTTP (public, xem "Ba loại DTO")
-    Register/
+      ICredentialHasher.cs
+      IAccessTokenIssuer.cs
+    Users/                    một folder cho mỗi vùng nghiệp vụ
       RegisterUserCommand.cs  implements ICommand<UserResponse>
       RegisterUserHandler.cs  implements ICommandHandler<...>
-    Login/ ...
-    GetCurrentUser/ ...        query + IQueryHandler
+      LoginCommand.cs, LoginHandler.cs
+      GetCurrentUserQuery.cs, GetCurrentUserHandler.cs   query + IQueryHandler, đọc bằng Dapper
+      UserResponse.cs         DTO trả ra HTTP (public, xem "Ba loại DTO")
   Infrastructure/
     IdentityDbContext.cs                  kế thừa ModuleDbContext
+    IdentitySeeder.cs
     Configurations/UserConfiguration.cs   IEntityTypeConfiguration<User>
-    Repositories/UserRepository.cs
+    Repositories/UserRepository.cs        hiện thực IUserRepository
+    Security/                             JwtAccessTokenIssuer, Pbkdf2CredentialHasher
+    Lookups/                              hiện thực contract cho module khác (IUserRoleProvider, IUserLookup)
     Migrations/
   Api/
     AuthController.cs                     kế thừa ApiControllerBase
@@ -759,6 +800,20 @@ TicketSystem.IdentityAccess/
   IdentityAccessModule.cs                 AddIdentityAccessModule(...) — quét handler, repo, DbContext, options
 tests/Modules/TicketSystem.IdentityAccess.Tests/    unit domain + integration của module
 ```
+
+**Folder nào chứa gì:**
+
+| Folder | Chứa | Ví dụ |
+|---|---|---|
+| `Domain/<Aggregate>/` | aggregate, typed id, value object, enum, lỗi, domain event của một aggregate | `Domain/Users/`, `Domain/Showtimes/`, `Domain/ShowtimeSeats/` |
+| `Application/Abstractions/` | port: repository, port SQL, dịch vụ bên ngoài | `IUserRepository`, `IShowtimeSeatSql` |
+| `Application/<Vùng>/` | command / query, handler, DTO trả ra, event handler của một vùng nghiệp vụ, để cạnh nhau | `Users/`, `Rooms/`, `Showtimes/`, `SeatGeneration/` |
+| `Infrastructure/` (gốc) | chỉ `DbContext` và seeder | `SchedulingDbContext`, `SchedulingSeeder` |
+| `Infrastructure/Configurations/`, `Repositories/`, `Sql/`, `Migrations/` | mapping EF, hiện thực repository, hiện thực port SQL, migration sinh ra | `ShowtimeSeatSql` |
+| `Infrastructure/Lookups/`, `Security/` | hiện thực contract cho module khác; mật mã và token | `DatabaseUserLookup`, `JwtAccessTokenIssuer` |
+| `Api/`, `Api/Requests/` | controller; request DTO kèm DataAnnotations | `RoomsController`, `CreateRoomRequest` |
+
+Không có file nằm thẳng ở gốc `Application/` hay `Domain/`: file mới luôn vào folder vùng của nó.
 
 **Hiển thị:** mọi type trong project nội bộ là `internal` (và `sealed` nếu không thiết kế để kế thừa),
 **trừ** `<Module>Module` và controller (`public` để MVC tìm thấy). Project test của module được thấy

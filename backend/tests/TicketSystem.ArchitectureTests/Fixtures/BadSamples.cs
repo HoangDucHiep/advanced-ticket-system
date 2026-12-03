@@ -113,3 +113,62 @@ namespace TicketSystem.ArchitectureTests.Fixtures.BadModule.Infrastructure.Migra
     /// <summary>Allowed: EF scaffolds migrations as public classes.</summary>
     public sealed class AddThings;
 }
+
+namespace TicketSystem.ArchitectureTests.Fixtures.BadModule.Infrastructure
+{
+    /// <summary>Stands for the module's own DbContext.</summary>
+    public sealed class BadDbContext;
+
+    /// <summary>Stands for a static SQL helper.</summary>
+    public static class BadSql
+    {
+        public static Task RunAsync() => Task.CompletedTask;
+    }
+}
+
+namespace TicketSystem.ArchitectureTests.Fixtures.BadModule.Application
+{
+    /// <summary>Application handler that takes the module's DbContext in its constructor.</summary>
+    public sealed class HandlerThatTakesDbContext(Infrastructure.BadDbContext db)
+    {
+        public object Db => db;
+    }
+
+    /// <summary>Application handler that calls a static class of Infrastructure inside a method body.</summary>
+    public sealed class HandlerThatCallsStaticSql
+    {
+        public static Task HandleAsync() => Infrastructure.BadSql.RunAsync();
+    }
+
+    /// <summary>Application handler that creates an EF Core type in a method body.</summary>
+    public sealed class HandlerThatUsesEfInBody
+    {
+        public static object Handle() => new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder();
+    }
+
+    /// <summary>Application handler that depends only on a port: allowed.</summary>
+    public sealed class HandlerThatUsesPort(IGoodPort port)
+    {
+        public Task HandleAsync() => port.RunAsync();
+    }
+
+    public interface IGoodPort
+    {
+        Task RunAsync();
+    }
+}
+
+namespace TicketSystem.ArchitectureTests.Fixtures.BadModule.Api
+{
+    /// <summary>Api type that uses the module's Infrastructure.</summary>
+    public sealed class ControllerThatUsesInfrastructure
+    {
+        public static Task Handle() => Infrastructure.BadSql.RunAsync();
+    }
+
+    /// <summary>Api type that depends on Application only: allowed.</summary>
+    public sealed class ControllerThatUsesApplication(Application.IGoodPort port)
+    {
+        public Task Handle() => port.RunAsync();
+    }
+}

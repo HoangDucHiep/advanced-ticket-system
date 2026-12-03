@@ -40,3 +40,5 @@ Lệnh seed tạo mỗi vai trò một tài khoản: `customer@ticket.local`, `m
 1. Đặt mật khẩu một lần: `dotnet user-secrets set "Seed:Password" "<mật khẩu ít nhất 10 ký tự>" --project backend/src/Host/TicketSystem.Api` (hoặc biến môi trường `Seed__Password`).
 2. Bật dịch vụ: `.\scripts\dev-up.ps1` hoặc `bash scripts/dev-up.sh`.
 3. Chạy `.\scripts\dev-seed.ps1` hoặc `bash scripts/dev-seed.sh`; script chạy `migrate` rồi `seed` (tương đương `dotnet run --project backend/src/Host/TicketSystem.Api -- seed`).
+
+Cùng lệnh đó, sau tài khoản, tạo dữ liệu demo của `manager@ticket.local`: 2 phim, 2 phòng (`Demo Small` 100 ghế, `Demo Large` 200 ghế) và 3 suất, trong đó suất của `Demo Small` đang mở bán với đúng 100 ghế: điểm tranh chấp cho test và demo đặt ghế. Dữ liệu đi qua chính các use case nên ghế được sinh như dữ liệu thật; chạy lại thì thấy phòng `Demo Small` đã có và bỏ qua.

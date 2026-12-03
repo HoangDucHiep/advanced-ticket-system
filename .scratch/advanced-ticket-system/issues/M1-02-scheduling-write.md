@@ -1,7 +1,7 @@
 # M1-02: Scheduling ghi — phim, phòng, suất, giá, mở bán, sinh ghế, seed
 
 Mode: you-implement-i-review
-Status: ready
+Status: done
 Blocked by: M1-01
 Traces to: FR-20, FR-21, FR-22, FR-28, FR-32
 Concurrency: —
@@ -35,6 +35,7 @@ nhau, bằng event bus in-process có sẵn từ M0-03. Kèm lệnh seed demo ch
 - Hủy suất `POST .../cancel` (M2-08); `GET` công khai và danh sách `GET /api/manager/showtimes` đọc (M1-03).
 - Chặn / bỏ chặn ghế, availability (M1-03).
 - Seed khối lượng lớn cho k6 (M3-02).
+- `Administrator` thao tác phòng / suất thay chủ (truyền `ownerId`, `api-contract.md`): ticket này chỉ mở cho `TheaterManager`; quyền quản trị viên làm ở ticket quản trị sau.
 
 ## Đọc trước
 - [`data-model.md`](../../../docs/design/data-model.md) — mục "Schema scheduling" (đặc biệt `showtimes`: exclusion constraint,
@@ -45,7 +46,7 @@ nhau, bằng event bus in-process có sẵn từ M0-03. Kèm lệnh seed demo ch
 - [`state-machines.md`](../../../docs/domain/state-machines.md) — máy `Showtime`.
 
 ## Test
-Gợi ý — người học viết (Postgres thật).
+AI viết theo yêu cầu người học: 88 test ở `tests/Modules/TicketSystem.Scheduling.Tests` (Postgres thật). Test "chỉ kiểm ở code" đi thẳng vào DB (`The_database_refuses_overlapping_showtimes_with_a_buffer_of_15_minutes`), vì khoá dòng phòng đã xếp hàng các lệnh tạo suất qua HTTP (data-model, mục sửa sơ đồ).
 
 | Test | Khẳng định | Đỏ nếu… |
 |---|---|---|
@@ -65,6 +66,6 @@ Gợi ý — người học viết (Postgres thật).
 3. Giá nằm ở (suất, loại ghế), không ở phòng — nếu để ở phòng thì đổi giá gây hậu quả gì?
 
 ## Done khi
-- [ ] Test trên xanh; migration chạy từ DB trống trên Testcontainers (có `btree_gist` khai báo trong migration theo cơ chế M0-04)
-- [ ] Event `ShowtimeCreated` chạy **trước commit**; exception ở `Inventory` ⇒ rollback cả suất
-- [ ] Lệnh seed chạy được hai lần liên tiếp mà không nhân đôi dữ liệu, có hướng dẫn
+- [x] Test trên xanh; migration chạy từ DB trống trên Testcontainers (có `btree_gist` khai báo trong migration theo cơ chế M0-04)
+- [x] Event `ShowtimeCreated` chạy **trước commit**; exception ở `Inventory` ⇒ rollback cả suất
+- [x] Lệnh seed chạy được hai lần liên tiếp mà không nhân đôi dữ liệu, có hướng dẫn

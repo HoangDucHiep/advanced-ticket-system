@@ -72,7 +72,7 @@ Luật đã được compiler / analyzer / arch test kiểm thì **không** lặ
 | Repository | `I<Aggregate>Repository` | `IUserRepository` |
 | Domain event | `<Noun><PastVerb>DomainEvent`, ở `Domain/` | `ShowtimeCreatedDomainEvent` |
 | Integration event | `<Noun><PastVerb>IntegrationEvent`, ở `<Module>.Contracts` | `ShowtimeCreatedIntegrationEvent` |
-| SQL tay | tên theo việc | `SeatHoldSql` |
+| SQL tay | port `I<Việc>Sql` ở `Application/Abstractions/`, hiện thực `<Việc>Sql` ở `Infrastructure/Sql/` | `IShowtimeSeatSql`, `ShowtimeSeatSql` |
 | Options | `<Nhóm>Options` + `SectionName` | `JwtOptions` |
 
 Tên class, bảng, trạng thái lấy **đúng** từ [`GLOSSARY.md`](../../GLOSSARY.md) — không dịch, không đồng
