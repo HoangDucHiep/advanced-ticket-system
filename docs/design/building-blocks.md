@@ -604,7 +604,7 @@ domain event không đổi.
 | Pipeline lỗi | B4 | `AddApiErrorHandling` / `UseApiErrorHandling` |
 | JSON options | Tên thuộc tính **camelCase**; enum là **chuỗi**; `DateTimeOffset` dạng ISO-8601 (định dạng mặc định của System.Text.Json, không viết converter riêng) | Cấu hình **một chỗ** ở `Shared.Infrastructure/Web/`, áp cho cả JSON của MVC lẫn JSON của `Microsoft.AspNetCore.Http` (writer của problem details đọc cái sau); khớp [`api-contract.md`](api-contract.md) |
 | `ApiControllerBase` | Base cho mọi controller module: gắn `[ApiController]` và route mặc định `api/[controller]` (controller đặt route riêng thì ghi đè); có method chung `FromResult` biến `Result` / `Result<T>` thành `IActionResult` (thành công ⇒ status do controller chọn qua delegate, thất bại ⇒ `ToProblem`) | Controller kế thừa; không tự `if (result.IsSuccess)` rải rác |
-| OpenAPI | OpenAPI built-in của ASP.NET Core (`/openapi/v1.json`); UI là **Scalar** (`/scalar/v1`). Cả tài liệu lẫn UI chỉ map ở Development. `ApiControllerBase` khai báo sẵn `400` và `500` dạng `application/problem+json`; endpoint tự thêm `401/403/404/409/422` của nó ở ticket có endpoint đó | Production không lộ tài liệu; schema nguồn là code, hợp đồng nguồn chuẩn vẫn là `api-contract.md` |
+| OpenAPI | OpenAPI built-in của ASP.NET Core (`/openapi/v1.json`); UI là **Scalar** (`/scalar/v1`). Cả tài liệu lẫn UI luôn map ở Development; môi trường khác chỉ map khi cấu hình `ApiDocs:Public` = `true` (mặc định tắt). Production bật nó trong `deploy/compose.prod.yml` vì đây là bản demo public. `ApiControllerBase` khai báo sẵn `400` và `500` dạng `application/problem+json`; endpoint tự thêm `401/403/404/409/422` của nó ở ticket có endpoint đó | Mở tài liệu ngoài Development là quyết định tường minh (một cờ cấu hình, có test), không phải mặc định; schema nguồn là code, hợp đồng nguồn chuẩn vẫn là `api-contract.md` |
 | `TimeProvider` | B10 | Đăng ký ở host |
 
 **Vì sao chọn:**
@@ -617,7 +617,9 @@ domain event không đổi.
 
 - *Swashbuckle / NSwag*: sinh tài liệu trùng với built-in. Scalar chỉ là UI đọc tài liệu built-in, vì built-in không có UI.
 - *Filter tự map `Result` trả về từ action*: che luồng, khó chọn status thành công (200 hay 201).
-- *UI OpenAPI ở Production*: tăng bề mặt tấn công, không có lợi ích.
+- *Tắt hẳn tài liệu ở Production*: repo đã public nên tài liệu không lộ gì mới, trong khi người xem bản demo (nhà tuyển dụng) cần đọc được hợp đồng và thử endpoint ngay trên link public. Bề mặt tấn công không đổi: mọi endpoint mà UI gọi vốn đã public và vẫn qua xác thực, phân quyền như mọi client khác.
+- *Luôn bật ở mọi môi trường*: một bản triển khai khác (staging, fork) sẽ lộ tài liệu mà không ai quyết định; cờ mặc định tắt buộc quyết định đó phải ghi ra.
+- *Trang tài liệu tĩnh (GitHub Pages)*: thêm một bước build và dễ lệch khỏi code đang chạy; tài liệu sinh từ chính bản đang deploy thì luôn khớp.
 
 ---
 

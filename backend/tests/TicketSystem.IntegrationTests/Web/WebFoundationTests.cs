@@ -11,6 +11,7 @@ using Microsoft.Extensions.Time.Testing;
 using Shouldly;
 
 using TicketSystem.Shared.Abstractions.Results;
+using TicketSystem.Shared.Infrastructure.Web;
 
 namespace TicketSystem.IntegrationTests.Web;
 
@@ -182,7 +183,7 @@ public sealed class WebFoundationTests(WebFoundationFactory factory) : IClassFix
     }
 
     [Fact]
-    public async Task OpenApi_ui_only_in_development()
+    public async Task OpenApi_in_development_and_hidden_elsewhere_by_default()
     {
         (await _client.GetAsync("/scalar/v1")).StatusCode.ShouldBe(HttpStatusCode.OK);
 
@@ -191,6 +192,20 @@ public sealed class WebFoundationTests(WebFoundationFactory factory) : IClassFix
 
         (await client.GetAsync("/openapi/v1.json")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await client.GetAsync("/scalar/v1")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task OpenApi_public_in_production_when_the_setting_says_so()
+    {
+        await using var production = new WebFoundationFactory
+        {
+            EnvironmentName = "Production",
+            Settings = new Dictionary<string, string> { [OpenApiExtensions.PublicSettingKey] = "true" },
+        };
+        var client = production.CreateClient();
+
+        (await client.GetAsync("/openapi/v1.json")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await client.GetAsync("/scalar/v1")).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]

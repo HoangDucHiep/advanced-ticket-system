@@ -1,7 +1,7 @@
 # M1-05: Thanh toán, webhook Stripe, cấp vé và E2E `J01_happy_path`
 
 Mode: pair-tdd
-Status: in-progress
+Status: done
 Blocked by: M1-04
 Traces to: FR-05, FR-16, FR-38
 Concurrency: #7 (phần trùng event)
@@ -68,6 +68,6 @@ khoá test `Stripe__SecretKey` (`concurrency.md` #7, "Test chứng minh").
 4. Webhook trả `500` khi lỗi bất ngờ — vì sao đây là hành vi **đúng** với Stripe?
 
 ## Done khi
-- [ ] `J01_happy_path` xanh với Stripe test mode; các test còn lại xanh
+- [x] `J01_happy_path` xanh với Stripe test mode; các test còn lại xanh
 - [x] Không secret Stripe trong diff; chỉ `Payment` reference thư viện Stripe (arch test quy tắc 7 xanh)
 - [x] Phép thử âm tính của `Webhook_same_event_twice_issues_tickets_once` (bỏ unique) đã chạy ra đỏ
