@@ -29,6 +29,8 @@ services:
               required: false
         environment:
             ASPNETCORE_ENVIRONMENT: Production
+            # Public demo: anyone can read the OpenAPI document and the Scalar UI (building-blocks B15).
+            ApiDocs__Public: "true"
             ConnectionStrings__Postgres: Host=postgres;Database=ticketsystem;Username=ticket;Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
             ConnectionStrings__Redis: redis:6379
         depends_on:

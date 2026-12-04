@@ -9,10 +9,15 @@ The product is a vehicle. The real subject is the hard part of ticketing: **thou
 for the same seats at the same second**. The project is about getting that right and proving it, not
 about the number of features.
 
-> **Status: in progress.** Foundation (M0) and the first three slices of the walking skeleton (identity,
-> scheduling, public read and seat map) are done, tested and deployed through CI/CD. Seat holding,
-> payment and tickets come next. The [roadmap](#roadmap) shows exactly what exists and what does not.
-> Nothing below claims more than the code and tests on `main` show.
+> **Status: in progress.** Foundation (M0) and the walking skeleton (M1) are done, tested and deployed
+> through CI/CD: sign up, browse, see the seat map, hold seats, pay with Stripe (test mode), get one ticket
+> per seat. Correctness under contention (M2) comes next. The [roadmap](#roadmap) shows exactly what
+> exists and what does not. Nothing below claims more than the code and tests on `main` show.
+
+**Live API reference:** [tickets-api.hoanghiep.online/scalar/v1](https://tickets-api.hoanghiep.online/scalar/v1)
+(OpenAPI document at [`/openapi/v1.json`](https://tickets-api.hoanghiep.online/openapi/v1.json)). Generated
+from the code that is deployed, so it always matches the running API. Payments run in Stripe test mode: no
+real money moves.
 
 ## What makes it interesting
 
@@ -100,21 +105,21 @@ reference IdentityAccess's contracts (not drawn).
 | Runtime and API | .NET 10, ASP.NET Core controllers, OpenAPI + Scalar |
 | Data | PostgreSQL (schema per module), EF Core, Dapper, Redis |
 | Auth | JWT bearer, roles read from the database on every request so revocation is immediate |
-| Payments | Stripe PaymentIntent and webhooks (planned, M1-05) |
+| Payments | Stripe PaymentIntent (test mode) and signed webhooks, deduplicated by event id; booking, seats and tickets change in one transaction |
 | Tests | xUnit, Shouldly, Testcontainers (real Postgres and Redis), architecture tests on IL, concurrency test harness with barriers |
 | Quality gates | .NET analyzers at `latest-recommended`, warnings as errors, `dotnet format` check in CI |
 | Observability | Serilog JSON logs, correlation ID, liveness and readiness health checks; metrics and tracing planned (M3) |
 | Delivery | GitHub Actions, images on GHCR tagged by commit SHA, Terraform, one EC2 instance with Docker Compose and Caddy (TLS), deploy through OIDC and SSM with automatic rollback, nightly `pg_dump` to S3 ([ADR-0020](docs/adr/0020-single-ec2-compose-deployment.md)) |
 
-The production instance is stopped between milestones to keep the cost near zero, so there is no
-always-on public URL.
+The demo runs on a single small EC2 instance. If the link above does not answer, the instance is paused to
+save cost; the CI history and the tests show the same behaviour.
 
 ## Roadmap
 
 | Milestone | Outcome | State |
 |---|---|---|
 | **M0 Foundation** | Domain and application primitives, persistence, error pipeline, auth, logging, test harness, CI/CD and deploy | Done |
-| **M1 Walking skeleton** | Sign up → browse → see seat map → hold seats → pay → ticket | Identity, scheduling, public read and seat map done; holding (M1-04) and payment (M1-05) next |
+| **M1 Walking skeleton** | Sign up → browse → see seat map → hold seats → pay → ticket | Done: the end-to-end test `J01_happy_path` pays through the real Stripe test mode |
 | **M2 Correct under contention** | Every concurrency problem above proven by a test that fails without its mechanism | Planned |
 | **M3 Measure, optimize, measure again** | k6 baseline, cache, rate limit, before / after report, Grafana dashboard | Planned |
 | **M4 Launch** | Customer frontend, benchmark report | Planned |
@@ -126,7 +131,8 @@ Ticket-level plan: [`docs/plan/gate-d-implementation.md`](docs/plan/gate-d-imple
 Requirements: .NET SDK 10 and Docker.
 
 1. Start Postgres and Redis: `./scripts/dev-up.ps1` (PowerShell) or `bash scripts/dev-up.sh`.
-2. Set local secrets (connection strings, a JWT signing key) as described in
+2. Copy `.env.example` to `.env` at the repository root and fill in the values (connection string, JWT
+   signing key, Stripe test keys). It is the one place for local secrets; see
    [`backend/README.md`](backend/README.md).
 3. Run the API: `dotnet run --project backend/src/Host/TicketSystem.Api`, then open `/scalar/v1` for the
    API reference.
